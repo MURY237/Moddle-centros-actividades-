@@ -3,7 +3,6 @@ package com.asir.moodleactividades.actualizacion
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import java.io.File
@@ -23,11 +22,9 @@ object Instalador {
     }
 
     fun puedeInstalar(contexto: Context): Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
-            contexto.packageManager.canRequestPackageInstalls()
+        contexto.packageManager.canRequestPackageInstalls()
 
     fun pedirPermisoDeInstalacion(contexto: Context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         runCatching {
             contexto.startActivity(
                 Intent(

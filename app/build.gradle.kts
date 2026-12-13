@@ -85,7 +85,7 @@ println(
     if (firebase.isEmpty()) "Firebase: sin configurar (los grupos avisan cada 15 minutos)"
     else "Firebase: proyecto ${firebase["PROJECT_ID"]}"
 )
-// Van a código Java generado: solo con la forma esperada.
+// Van a los recursos de la app: solo con la forma esperada.
 firebase.forEach { (clave, valor) ->
     if (!Regex("^[A-Za-z0-9:._-]+$").matches(valor)) {
         throw GradleException("google-services.json: $clave tiene una forma inesperada")
@@ -98,15 +98,20 @@ android {
 
     defaultConfig {
         applicationId = "com.asir.moodleactividades"
-        minSdk = 26
+        // Android 10 o superior. Por debajo no llegan parches de seguridad, y Android 8 ni
+        // siquiera aplica la cadena de rotación de firma (ver «Cambiar de clave» en el README).
+        minSdk = 29
         targetSdk = 35
-        versionCode = 64
-        versionName = "2.8.1"
+        versionCode = 65
+        versionName = "2.9"
 
-        buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
-        buildConfigField("String", "SUPABASE_CLAVE", "\"$supabaseClave\"")
+        // Configuración pública (la clave publicable de Supabase y la de Firebase lo son por
+        // diseño) como recursos, igual que hace el plugin de google-services, y no como
+        // constantes de código: así no se confunde con un secreto metido en el programa.
+        resValue("string", "config_supabase_url", supabaseUrl)
+        resValue("string", "config_supabase_clave", supabaseClave)
         listOf("APP_ID", "API_KEY", "PROJECT_ID", "SENDER_ID").forEach { clave ->
-            buildConfigField("String", "FIREBASE_$clave", "\"${firebase[clave].orEmpty()}\"")
+            resValue("string", "config_firebase_" + clave.lowercase(), firebase[clave].orEmpty())
         }
     }
 

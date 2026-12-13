@@ -151,6 +151,11 @@ móviles de los miembros del grupo.
    `supabase functions deploy avisar`.
 8. La siguiente versión que compile GitHub ya lleva Firebase. Al abrirla, cada móvil se
    apunta solo.
+9. Opcional, pero recomendable: en [console.cloud.google.com](https://console.cloud.google.com),
+   *APIs y servicios → Credenciales*, abre la clave de Android que creó Firebase y, en
+   *Restricciones de API*, deja solo **Firebase Cloud Messaging API** y **Firebase
+   Installations API**. La clave va dentro de la app y cualquiera puede leerla: así no
+   sirve para ninguna otra cosa de tu proyecto.
 
 Sin estos pasos todo sigue funcionando con la comprobación de cada 15 minutos.
 
@@ -388,11 +393,19 @@ por el mismo motivo: lo que sigue estando por hacer no debe esconderse.
 - **APK publicado:** no es depurable. Hasta la 2.5 lo era, y con el móvil conectado por
   USB se podía entrar en los datos de la app; la CI ya no publica uno que lo sea, ni uno
   firmado con la clave pública del repositorio.
-- **Componentes exportados:** solo los imprescindibles. Desde la 2.8.1 se quitan del
-  manifiesto los receptores de depuración de WorkManager y ProfileInstaller, y CI falla si
-  vuelven. Quedan el servicio de trabajos de WorkManager (protegido por `BIND_JOB_SERVICE`,
-  que solo tiene el sistema) y el receptor de Firebase (protegido por un permiso que solo
-  tienen los servicios de Google). MobSF los marca, pero son necesarios.
+- **Componentes exportados:** solo dos, y CI falla si aparece otro: la pantalla principal
+  (icono y vuelta del acceso de Moodle) y el receptor de Firebase, al que llama Google Play
+  Services desde fuera y que protege un permiso que solo tiene Google. Desde la 2.8.1 se
+  quitan los receptores de depuración de WorkManager y ProfileInstaller, y desde la 2.9 el
+  servicio de trabajos de WorkManager deja de estar exportado: lo arranca el sistema, que no
+  lo necesita.
+- **Configuración pública** (URL y clave publicable de Supabase, configuración de Firebase):
+  va en los recursos, como hace el plugin de google-services, y no como constantes de
+  código. Ninguna es secreta; la clave de Firebase conviene restringirla en Google Cloud
+  (ver «Avisos al instante»).
+- **MD5 en el acceso por iDEA:** lo impone Moodle, que firma la vuelta del acceso móvil con
+  `md5(url del sitio + passport)`. No protege nada de la app; solo comprueba que la
+  respuesta corresponde a esta petición. MobSF lo marca; en MobSF se puede suprimir.
 - **Pantallas de acceso:** donde se escriben contraseñas o tokens no se pueden hacer
   capturas ni grabar la pantalla, y otra app no puede colarse en la tarea de esta para
   poner delante un acceso falso (`taskAffinity` vacío).
@@ -493,7 +506,8 @@ instaladas.
 
 ## Requisitos
 
-- Android 8.0 (API 26) o superior
+- Android 10 (API 29) o superior. Desde la 2.9: por debajo no llegan parches de seguridad
+  y Android 8 no aplica la cadena de rotación de firma.
 - JDK 17 para compilar
 - El centro debe tener habilitados los servicios web de Moodle y el servicio móvil
 

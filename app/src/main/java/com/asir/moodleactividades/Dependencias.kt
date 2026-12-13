@@ -72,7 +72,10 @@ class Dependencias(contexto: Context) {
 
     /** Null si la app se compiló sin servidor de grupos: la pantalla lo explica. */
     val repositorioGrupos: RepositorioGrupos? by lazy {
-        val config = ConfigSupabase(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_CLAVE)
+        val config = ConfigSupabase(
+            app.getString(R.string.config_supabase_url),
+            app.getString(R.string.config_supabase_clave)
+        )
         if (config.configurado) RepositorioGrupos(ClienteSupabase(config, GuardaSesionPrefs(app))) else null
     }
 

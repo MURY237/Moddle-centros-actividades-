@@ -1,7 +1,7 @@
 package com.asir.moodleactividades.notificaciones
 
 import android.content.Context
-import com.asir.moodleactividades.BuildConfig
+import com.asir.moodleactividades.R
 import com.asir.moodleactividades.Dependencias
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
@@ -17,27 +17,30 @@ import kotlinx.coroutines.suspendCancellableCoroutine
  */
 object Empuje {
 
-    /** La configuración va en BuildConfig, sacada de google-services.json al compilar. */
-    private val configurado: Boolean
-        get() = BuildConfig.FIREBASE_APP_ID.isNotEmpty() && BuildConfig.FIREBASE_API_KEY.isNotEmpty()
+    /**
+     * La configuración va en los recursos, sacada de google-services.json al compilar; null si
+     * la app se compiló sin ella.
+     */
+    private fun opciones(contexto: Context): FirebaseOptions? {
+        val appId = contexto.getString(R.string.config_firebase_app_id)
+        val clave = contexto.getString(R.string.config_firebase_api_key)
+        if (appId.isEmpty() || clave.isEmpty()) return null
+        return FirebaseOptions.Builder()
+            .setApplicationId(appId)
+            .setApiKey(clave)
+            .setProjectId(contexto.getString(R.string.config_firebase_project_id))
+            .setGcmSenderId(contexto.getString(R.string.config_firebase_sender_id))
+            .build()
+    }
 
     fun iniciar(contexto: Context) {
-        if (!configurado || FirebaseApp.getApps(contexto).isNotEmpty()) return
-        runCatching {
-            FirebaseApp.initializeApp(
-                contexto,
-                FirebaseOptions.Builder()
-                    .setApplicationId(BuildConfig.FIREBASE_APP_ID)
-                    .setApiKey(BuildConfig.FIREBASE_API_KEY)
-                    .setProjectId(BuildConfig.FIREBASE_PROJECT_ID)
-                    .setGcmSenderId(BuildConfig.FIREBASE_SENDER_ID)
-                    .build()
-            )
-        }
+        if (FirebaseApp.getApps(contexto).isNotEmpty()) return
+        val opciones = opciones(contexto) ?: return
+        runCatching { FirebaseApp.initializeApp(contexto, opciones) }
     }
 
     fun disponible(contexto: Context): Boolean =
-        configurado && FirebaseApp.getApps(contexto).isNotEmpty()
+        opciones(contexto) != null && FirebaseApp.getApps(contexto).isNotEmpty()
 
     /**
      * Apunta este móvil en el servidor de grupos, como mucho una vez al día salvo que cambie
