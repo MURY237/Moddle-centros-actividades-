@@ -1,11 +1,14 @@
 package com.asir.moodleactividades.data.net
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
 data class SiteInfoDto(
     val sitename: String = "",
-    val username: String = "",
+    /** El nombre de usuario de Moodle. Moodle lo llama «username». */
+    @SerialName("username")
+    val usuario: String = "",
     val fullname: String = "",
     val userid: Long = 0,
     val release: String = "",

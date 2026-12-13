@@ -146,8 +146,8 @@ class ActividadesRepository(
         val sesion = Sesion(
             urlSitio = sitio,
             token = token,
-            usuario = info.username,
-            nombreCompleto = info.fullname.ifBlank { info.username },
+            usuario = info.usuario,
+            nombreCompleto = info.fullname.ifBlank { info.usuario },
             nombreSitio = info.sitename,
             idUsuario = info.userid
         )

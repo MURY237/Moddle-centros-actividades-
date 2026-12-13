@@ -171,11 +171,27 @@ jobs:
               exit 1
             fi
           done
-          echo "$MANIFIESTO" | awk '
+          EXPORTADOS=$(echo "$MANIFIESTO" | awk '
             /E: (activity|service|receiver|provider) / { tipo=$2 }
             /A: http:\/\/schemas.android.com\/apk\/res\/android:name/ && tipo { nombre=$0; sub(/.*="/, "", nombre); sub(/".*/, "", nombre) }
-            /android:exported.*=true/ && tipo { print "Exportado: " tipo " " nombre; tipo="" }
-          '
+            /android:exported.*=true/ && tipo { print tipo " " nombre; tipo="" }
+          ')
+          echo "$EXPORTADOS" | sed 's/^/Exportado: /'
+          # Solo la pantalla principal (icono y vuelta del acceso de Moodle) y el receptor de
+          # Firebase, que llama Google Play Services desde fuera. Cualquier otro, fuera.
+          PERMITIDOS='^(activity com\.asir\.moodleactividades\.MainActivity|receiver com\.google\.firebase\.iid\.FirebaseInstanceIdReceiver)$'
+          SOBRAN=$(echo "$EXPORTADOS" | grep -vE "$PERMITIDOS" || true)
+          if [ -n "$SOBRAN" ]; then
+            echo "Componentes exportados que no deberían estarlo:"
+            echo "$SOBRAN"
+            exit 1
+          fi
+          MINIMO=$("$AAPT2" dump badging "$APK" | grep -oE "(minSdkVersion|sdkVersion):'[0-9]+'" | head -1 | grep -oE '[0-9]+' || true)
+          if [ "${MINIMO:-0}" -lt 29 ]; then
+            echo "minSdk $MINIMO: por debajo de Android 10 no hay parches de seguridad."
+            exit 1
+          fi
+          echo "minSdk $MINIMO"
 
       # Prueba del mecanismo con una clave desechable: así se sabe que funciona antes de
       # que lo use la clave de verdad, y que sigue funcionando en cada cambio.

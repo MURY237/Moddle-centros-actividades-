@@ -69,6 +69,17 @@
             android:name="androidx.profileinstaller.ProfileInstallReceiver"
             tools:node="remove" />
 
+        <!--
+            El servicio con el que JobScheduler ejecuta los trabajos de WorkManager (los avisos
+            en segundo plano). WorkManager lo declara exportado, pero quien lo arranca es el
+            propio sistema, que puede llamar a componentes no exportados: así ninguna otra app
+            lo ve. Lo sigue protegiendo BIND_JOB_SERVICE, que JobScheduler exige.
+        -->
+        <service
+            android:name="androidx.work.impl.background.systemjob.SystemJobService"
+            android:exported="false"
+            tools:replace="android:exported" />
+
         <!-- Avisos al instante de los grupos. Solo los recibe la propia app. -->
         <service
             android:name=".notificaciones.ServicioEmpuje"

@@ -60,4 +60,14 @@ class DtosTest {
         assertEquals(false, oculta.hasgrade)
         assertEquals(null, oculta.grade)
     }
+
+    @Test
+    fun `el nombre de usuario de Moodle se sigue leyendo aunque en el codigo se llame usuario`() {
+        val info = MoodleClient.json.decodeFromString<SiteInfoDto>(
+            """{"sitename":"IES","username":"alumno1","fullname":"Ana Pérez","userid":42,"release":"4.1"}"""
+        )
+
+        assertEquals("alumno1", info.usuario)
+        assertEquals(42L, info.userid)
+    }
 }
