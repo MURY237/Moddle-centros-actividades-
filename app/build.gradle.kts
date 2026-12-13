@@ -102,8 +102,8 @@ android {
         // siquiera aplica la cadena de rotación de firma (ver «Cambiar de clave» en el README).
         minSdk = 29
         targetSdk = 35
-        versionCode = 65
-        versionName = "2.9"
+        versionCode = 66
+        versionName = "2.9.1"
 
         // Configuración pública (la clave publicable de Supabase y la de Firebase lo son por
         // diseño) como recursos, igual que hace el plugin de google-services, y no como
@@ -174,6 +174,10 @@ android {
 
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        // Con minSdk 28 o más, el plugin guarda el código (.dex) sin comprimir: el APK de la
+        // 2.9 pasó de 13 a 48 MB. La app se descarga del repositorio, muchas veces con datos
+        // móviles: mejor comprimido, como hasta la 2.8.1.
+        dex.useLegacyPackaging = true
     }
 
     // Las capturas se pintan con Robolectric, que necesita los recursos de la app.

@@ -156,6 +156,14 @@ jobs:
           fi
           "$AAPT2" dump badging "$APK" | grep -E "^package:" | cut -c1-120
           echo "El APK no es depurable."
+          # Se descarga con datos móviles: si de pronto engorda (la 2.9 pasó de 13 a 48 MB por
+          # guardar el código sin comprimir), mejor enterarse antes de publicarlo.
+          TAMANO=$(stat -c %s "$APK")
+          echo "Tamaño del APK: $((TAMANO / 1024 / 1024)) MB"
+          if [ "$TAMANO" -gt $((25 * 1024 * 1024)) ]; then
+            echo "El APK pasa de 25 MB: revisa qué ha crecido (unzip -lv)."
+            exit 1
+          fi
 
       # Los receptores de depuración de las librerías se quitan del manifiesto: si una
       # actualización de WorkManager o ProfileInstaller los vuelve a meter, falla aquí. Además
