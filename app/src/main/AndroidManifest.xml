@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -54,6 +55,20 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/rutas_provider" />
         </provider>
+        <!--
+            Dos receptores exportados que meten las librerías solo para depurar con adb: el de
+            diagnóstico de WorkManager y el que instala perfiles de arranque bajo demanda. Los
+            protege el permiso DUMP, que no puede tener ninguna app normal, pero aquí no sirven
+            para nada y cada componente exportado es una puerta más (informe de MobSF de la 2.8).
+            Los perfiles se siguen instalando solos al abrir la app.
+        -->
+        <receiver
+            android:name="androidx.work.impl.diagnostics.DiagnosticsReceiver"
+            tools:node="remove" />
+        <receiver
+            android:name="androidx.profileinstaller.ProfileInstallReceiver"
+            tools:node="remove" />
+
         <!-- Avisos al instante de los grupos. Solo los recibe la propia app. -->
         <service
             android:name=".notificaciones.ServicioEmpuje"

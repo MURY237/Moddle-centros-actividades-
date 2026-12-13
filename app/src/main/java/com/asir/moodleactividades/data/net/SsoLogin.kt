@@ -95,6 +95,11 @@ object SsoLogin {
         String(Base64.getUrlDecoder().decode(valor))
     }.getOrNull()
 
+    /**
+     * MD5 porque así firma Moodle la vuelta del acceso móvil: md5(url del sitio + passport).
+     * No protege nada nuestro, solo comprueba que la respuesta es de este centro y de esta
+     * petición; no se puede cambiar sin que Moodle cambie su protocolo.
+     */
     private fun md5(texto: String): String =
         MessageDigest.getInstance("MD5")
             .digest(texto.toByteArray())
