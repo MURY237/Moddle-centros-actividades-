@@ -26,8 +26,10 @@ viejo=${ALMACEN_ANTIGUO:-debug.keystore}
 sdk=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}
 herramientas=$(ls -d "$sdk"/build-tools/*/ | sort -V | tail -1)
 apksigner=${herramientas}apksigner
-minimo=$("${herramientas}aapt2" dump badging "$entrada" | sed -n "s/^sdkVersion:'\([0-9]*\)'.*/\1/p")
-[ -n "$minimo" ] || { echo "No se pudo leer el minSdk del APK."; exit 1; }
+# aapt2 lo escribe «minSdkVersion:'29'»; el aapt antiguo, «sdkVersion:'29'».
+insignias=$("${herramientas}aapt2" dump badging "$entrada" 2>&1 || true)
+minimo=$(echo "$insignias" | grep -oE "(minSdkVersion|sdkVersion):'[0-9]+'" | head -1 | grep -oE '[0-9]+' || true)
+[ -n "$minimo" ] || { echo "No se pudo leer el minSdk del APK:"; echo "$insignias" | head -5; exit 1; }
 echo "minSdk del APK: $minimo"
 
 cadena=$(mktemp -u)

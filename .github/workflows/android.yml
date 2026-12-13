@@ -186,7 +186,7 @@ jobs:
             echo "$SOBRAN"
             exit 1
           fi
-          MINIMO=$("$AAPT2" dump badging "$APK" | sed -n "s/^sdkVersion:'\([0-9]*\)'.*/\1/p")
+          MINIMO=$("$AAPT2" dump badging "$APK" | grep -oE "(minSdkVersion|sdkVersion):'[0-9]+'" | head -1 | grep -oE '[0-9]+' || true)
           if [ "${MINIMO:-0}" -lt 29 ]; then
             echo "minSdk $MINIMO: por debajo de Android 10 no hay parches de seguridad."
             exit 1
