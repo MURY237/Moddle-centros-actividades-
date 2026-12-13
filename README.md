@@ -494,8 +494,10 @@ firma con `.github/firmar-con-rotacion.sh`: el APK lleva la clave de depuración
 nueva, y una *cadena de rotación* (APK Signature Scheme v3) que dice «la antigua
 autoriza a la nueva». Android 9 o superior actualiza conservando los datos, y la clave
 antigua —pública— no puede volver a colar un APK sobre una instalación ya actualizada
-porque la cadena no le deja «volver atrás». Android 8 no entiende la cadena y sigue
-viendo la clave antigua: allí la app se actualiza igual, pero sin la protección.
+porque la cadena no le deja «volver atrás». Hasta la 2.8.1, Android 8 no entendía la
+cadena y seguía viendo la clave antigua. Desde la 2.9 la app pide Android 10, así que el APK
+lleva solo la firma v3 con la clave nueva y la cadena: la clave antigua ya no firma nada. El
+script comprueba según el minSdk qué firmas hacen falta, y siempre que la cadena esté.
 
 Cada ejecución del workflow prueba el mecanismo con una clave desechable, y la
 versión publicada con la clave de verdad se comprueba con `apksigner verify`.
