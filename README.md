@@ -388,6 +388,11 @@ por el mismo motivo: lo que sigue estando por hacer no debe esconderse.
 - **APK publicado:** no es depurable. Hasta la 2.5 lo era, y con el móvil conectado por
   USB se podía entrar en los datos de la app; la CI ya no publica uno que lo sea, ni uno
   firmado con la clave pública del repositorio.
+- **Componentes exportados:** solo los imprescindibles. Desde la 2.8.1 se quitan del
+  manifiesto los receptores de depuración de WorkManager y ProfileInstaller, y CI falla si
+  vuelven. Quedan el servicio de trabajos de WorkManager (protegido por `BIND_JOB_SERVICE`,
+  que solo tiene el sistema) y el receptor de Firebase (protegido por un permiso que solo
+  tienen los servicios de Google). MobSF los marca, pero son necesarios.
 - **Pantallas de acceso:** donde se escriben contraseñas o tokens no se pueden hacer
   capturas ni grabar la pantalla, y otra app no puede colarse en la tarea de esta para
   poner delante un acceso falso (`taskAffinity` vacío).

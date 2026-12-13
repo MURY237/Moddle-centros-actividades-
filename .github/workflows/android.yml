@@ -157,6 +157,26 @@ jobs:
           "$AAPT2" dump badging "$APK" | grep -E "^package:" | cut -c1-120
           echo "El APK no es depurable."
 
+      # Los receptores de depuración de las librerías se quitan del manifiesto: si una
+      # actualización de WorkManager o ProfileInstaller los vuelve a meter, falla aquí. Además
+      # se listan los componentes exportados que quedan, para revisarlos en cada versión.
+      - name: Comprobar los componentes exportados
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          AAPT2=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2
+          MANIFIESTO=$("$AAPT2" dump xmltree --file AndroidManifest.xml "$APK")
+          for QUITADO in DiagnosticsReceiver ProfileInstallReceiver; do
+            if echo "$MANIFIESTO" | grep -q "$QUITADO"; then
+              echo "$QUITADO ha vuelto al manifiesto."
+              exit 1
+            fi
+          done
+          echo "$MANIFIESTO" | awk '
+            /E: (activity|service|receiver|provider) / { tipo=$2 }
+            /A: http:\/\/schemas.android.com\/apk\/res\/android:name/ && tipo { nombre=$0; sub(/.*="/, "", nombre); sub(/".*/, "", nombre) }
+            /android:exported.*=true/ && tipo { print "Exportado: " tipo " " nombre; tipo="" }
+          '
+
       # Prueba del mecanismo con una clave desechable: así se sabe que funciona antes de
       # que lo use la clave de verdad, y que sigue funcionando en cada cambio.
       - name: Probar la firma con rotación (clave desechable)
