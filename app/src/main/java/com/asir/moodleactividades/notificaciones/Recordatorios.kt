@@ -92,7 +92,11 @@ object Recordatorios {
                 tipo = TipoAviso.NOTA,
                 // Estable entre comprobaciones, para que la misma nota no se duplique.
                 id = (calificacion.curso + "|" + calificacion.nombre).hashCode(),
-                titulo = "Nota publicada: ${calificacion.nota}",
+                titulo = if (calificacion.oculta) {
+                    "Nota oculta: ${calificacion.nota}"
+                } else {
+                    "Nota publicada: ${calificacion.nota}"
+                },
                 texto = "${calificacion.nombre} · ${calificacion.curso}",
                 url = calificacion.url
             )

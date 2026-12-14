@@ -27,7 +27,10 @@ import com.asir.moodleactividades.domain.Calificacion
 import com.asir.moodleactividades.domain.Clasificador
 import com.asir.moodleactividades.domain.DiagnosticoCuestionarios
 import com.asir.moodleactividades.domain.EstadoActividad
-import com.asir.moodleactividades.domain.NotasCuestionarios
+import com.asir.moodleactividades.domain.EntradaLibro
+import com.asir.moodleactividades.domain.LibroCurso
+import com.asir.moodleactividades.domain.NotaOculta
+import com.asir.moodleactividades.domain.NotasDeActividades
 import com.asir.moodleactividades.domain.NotasDeCurso
 import com.asir.moodleactividades.domain.SondeoAsistencia
 import com.asir.moodleactividades.domain.TipoActividad
@@ -169,11 +172,15 @@ class ActividadesRepository(
         val matricula = runCatching { misCursos(cliente, sesion) }.getOrDefault(emptyList())
         val nombresDeCurso = matricula.associate { it.id to it.fullname.ifBlank { it.shortname } }
 
-        val tareas = cargarTareas(cliente, ahora, previas, idUsuario)
+        // El libro de calificaciones de cada asignatura, leído una vez para tareas y
+        // cuestionarios: dice qué notas enseña Moodle al alumno y cuáles tiene ocultas.
+        val libros = librosDeCalificaciones(cliente, matricula.map { it.id })
+
+        val tareas = cargarTareas(cliente, ahora, previas, idUsuario, libros)
         // null si el centro no deja leer los cuestionarios: entonces quedan los del calendario.
         // Hasta la 2.7 eran eventos del calendario, con otro id: no sirven como carga anterior.
         val previasCuestionarios = if (anterior?.cuestionarios == true) previas else emptyMap()
-        val cuestionarios = cargarCuestionarios(cliente, ahora, previasCuestionarios, nombresDeCurso)
+        val cuestionarios = cargarCuestionarios(cliente, ahora, previasCuestionarios, nombresDeCurso, libros)
         val actividades = tareas + cuestionarios.orEmpty() +
             cargarEventosNoTarea(cliente, ahora, conCuestionarios = cuestionarios == null)
 
@@ -200,7 +207,8 @@ class ActividadesRepository(
         cliente: MoodleClient,
         ahora: Long,
         previas: Map<String, Actividad>,
-        nombresDeCurso: Map<Long, String>
+        nombresDeCurso: Map<Long, String>,
+        libros: Map<Long, LibroCurso?>
     ): List<Actividad>? = runCatching {
         val dto: CuestionariosDto = cliente.decodificar(cliente.invocar("mod_quiz_get_quizzes_by_courses"))
         coroutineScope {
@@ -246,7 +254,10 @@ class ActividadesRepository(
                         url = "${cliente.urlSitio}mod/quiz/view.php?id=${cuestionario.coursemodule}",
                         nota = nota,
                         descripcion = cuestionario.intro,
-                        notaMaxima = cuestionario.grade.takeIf { it > 0 }
+                        notaMaxima = cuestionario.grade.takeIf { it > 0 },
+                        notaOculta = libros[cuestionario.course].let { libro ->
+                            NotaOculta.es(nota, libro, libro?.de("quiz", cuestionario.id))
+                        }
                     )
                 }
             }.awaitAll()
@@ -286,31 +297,40 @@ class ActividadesRepository(
         cliente: MoodleClient,
         ahora: Long,
         previas: Map<String, Actividad>,
-        idUsuario: Long
+        idUsuario: Long,
+        libros: Map<Long, LibroCurso?>
     ): List<Actividad> = coroutineScope {
         val respuesta: AssignmentsDto = cliente.decodificar(cliente.invocar("mod_assign_get_assignments"))
         val limitador = Semaphore(MAX_PETICIONES_SIMULTANEAS)
 
         val idsTareas = respuesta.courses.flatMap { curso -> curso.assignments.map { it.id } }
 
-        val notas = async {
+        val notasDeLotes = async {
             // En lotes: una petición por cada cincuenta tareas en vez de una por tarea.
-            val porLotes = idsTareas.chunked(TAMANO_LOTE_NOTAS).map { lote ->
+            idsTareas.chunked(TAMANO_LOTE_NOTAS).map { lote ->
                 async { limitador.withPermit { notasDeTareas(cliente, lote, idUsuario) } }
             }.awaitAll().fold(emptyMap<Long, String>()) { acumulado, parcial -> acumulado + parcial }
-
-            // El libro de calificaciones aporta las que no son tareas, cuando el centro lo permite.
-            val porCurso = respuesta.courses.map { curso ->
-                async { limitador.withPermit { consultarNotas(cliente, curso.id) } }
-            }.awaitAll().fold(emptyMap<Long, String>()) { acumulado, parcial -> acumulado + parcial }
-
-            porCurso + porLotes
+        }
+        // El libro de cada curso ya viene leído; solo se pide el de un curso que no estaba en
+        // la matrícula (si la matrícula falló, todos).
+        val librosDeTareas = respuesta.courses.map { curso ->
+            async {
+                curso.id to if (curso.id in libros) {
+                    libros[curso.id]
+                } else {
+                    limitador.withPermit { consultarLibro(cliente, curso.id) }
+                }
+            }
         }
 
         val pares = respuesta.courses.flatMap { curso ->
             curso.assignments.map { tarea -> curso to tarea }
         }
-        val notasPorTarea = notas.await()
+        val porLotes = notasDeLotes.await()
+        val porCurso = librosDeTareas.awaitAll().toMap()
+        val notasPorTarea = pares.mapNotNull { (curso, tarea) ->
+            (porLotes[tarea.id] ?: porCurso[curso.id]?.de("assign", tarea.id)?.nota)?.let { tarea.id to it }
+        }.toMap()
 
         // La consulta individual es la única que da la nota cuando el centro no abre su libro
         // de calificaciones, así que se reserva para las tareas que aún no la tienen,
@@ -331,6 +351,8 @@ class ActividadesRepository(
                 val limite = tarea.duedate.takeIf { it > 0 }
                 val nota = notasPorTarea[tarea.id]
                 val previa = previas[claveDe(TipoActividad.TAREA, tarea.id)]
+                val notaConocida = nota ?: estadoEntrega?.nota ?: previa?.nota
+                val libro = porCurso[curso.id]
 
                 Actividad(
                     id = tarea.id,
@@ -348,8 +370,9 @@ class ActividadesRepository(
                     },
                     calificada = estadoEntrega?.calificada ?: (nota != null),
                     url = "${cliente.urlSitio}mod/assign/view.php?id=${tarea.cmid}",
-                    nota = nota ?: estadoEntrega?.nota ?: previa?.nota,
+                    nota = notaConocida,
                     notaMaxima = tarea.grade.takeIf { it > 0 },
+                    notaOculta = NotaOculta.es(notaConocida, libro, libro?.de("assign", tarea.id)),
                     descripcion = tarea.intro,
                     adjuntos = (tarea.introattachments + tarea.introfiles)
                         .filter { it.filename.isNotBlank() && it.fileurl.isNotBlank() }
@@ -423,9 +446,9 @@ class ActividadesRepository(
                 .filter { it.isNotBlank() && it !in conNotas }
                 .map { NotasDeCurso(curso = it, total = null, calificaciones = emptyList()) }
 
-            // Los exámenes tipo test que el libro no enseña, con la nota que da su propia API;
-            // también en las asignaturas sin nada en el libro.
-            return@coroutineScope completarConCuestionarios(obtenidos + vacias)
+            // Las notas que el libro no enseña (ocultas o aún sin publicar) pero que la app
+            // conoce por la propia tarea o cuestionario: salen, marcadas como ocultas.
+            return@coroutineScope completarConActividades(obtenidos + vacias)
         }
 
         // Si el centro no deja leer su libro de calificaciones, al menos se enseña lo que ya
@@ -447,9 +470,9 @@ class ActividadesRepository(
      */
     val actividadesGuardadas: Flow<Int> get() = CacheActividades.guardadas.drop(1)
 
-    /** Las notas que ya se tienen, con los exámenes tipo test de la última carga de Tareas. */
-    fun completarConCuestionarios(cursos: List<NotasDeCurso>): List<NotasDeCurso> =
-        NotasCuestionarios.completar(cursos, cache.leer()?.actividades.orEmpty())
+    /** Las notas que ya se tienen, con las tareas y exámenes de la última carga de Tareas. */
+    fun completarConActividades(cursos: List<NotasDeCurso>): List<NotasDeCurso> =
+        NotasDeActividades.completar(cursos, cache.leer()?.actividades.orEmpty())
             .sortedByDescending { it.fechaMasReciente }
 
     /**
@@ -557,7 +580,7 @@ class ActividadesRepository(
                     curso = curso,
                     total = null,
                     calificaciones = actividades
-                        .map(NotasCuestionarios::comoCalificacion)
+                        .map(NotasDeActividades::comoCalificacion)
                         .ordenadasPorRecientes()
                 )
             }
@@ -615,7 +638,8 @@ class ActividadesRepository(
         tipo = Clasificador.tipoDesdeModulo(itemmodule),
         fecha = (gradedategraded ?: gradedatesubmitted)?.takeIf { it > 0 },
         url = cmid?.takeIf { it > 0 && !itemmodule.isNullOrBlank() }
-            ?.let { "${urlSitio}mod/$itemmodule/view.php?id=$it" }
+            ?.let { "${urlSitio}mod/$itemmodule/view.php?id=$it" },
+        oculta = gradeishidden || gradehiddenbydate
     )
 
     /**
@@ -660,8 +684,23 @@ class ActividadesRepository(
         }
     }
 
-    /** Devuelve la nota de cada tarea del curso, indexada por el id de la tarea. */
-    private suspend fun consultarNotas(cliente: MoodleClient, idCurso: Long): Map<Long, String> =
+    /** Los libros de calificaciones de varios cursos; null en los que no respondieron. */
+    private suspend fun librosDeCalificaciones(
+        cliente: MoodleClient,
+        idsCurso: List<Long>
+    ): Map<Long, LibroCurso?> = coroutineScope {
+        val limitador = Semaphore(MAX_PETICIONES_SIMULTANEAS)
+        idsCurso.distinct().map { id ->
+            async { id to limitador.withPermit { consultarLibro(cliente, id) } }
+        }.awaitAll().toMap()
+    }
+
+    /**
+     * Qué enseña al alumno el libro de calificaciones del curso, actividad a actividad: la
+     * nota, si la hay, y si el profesor la tiene oculta. null si el centro no lo deja leer o
+     * no responde: sin libro no se puede saber qué está oculto.
+     */
+    private suspend fun consultarLibro(cliente: MoodleClient, idCurso: Long): LibroCurso? =
         runCatching {
             val dto: NotasCursoDto = cliente.decodificar(
                 cliente.invocar(
@@ -669,16 +708,18 @@ class ActividadesRepository(
                     mapOf("courseid" to idCurso.toString())
                 )
             )
-            dto.usergrades
-                .flatMap { it.gradeitems }
-                .filter { it.itemmodule == "assign" }
-                .mapNotNull { item ->
-                    notaVisible(item.gradeformatted)
-                        .takeIf { it.esNotaReal() }
-                        ?.let { item.iteminstance to it }
-                }
-                .toMap()
-        }.getOrDefault(emptyMap())
+            LibroCurso(
+                dto.usergrades
+                    .flatMap { it.gradeitems }
+                    .filter { !it.itemmodule.isNullOrBlank() && it.iteminstance > 0 }
+                    .associate { item ->
+                        LibroCurso.clave(item.itemmodule.orEmpty(), item.iteminstance) to EntradaLibro(
+                            nota = notaVisible(item.gradeformatted).takeIf { it.esNotaReal() },
+                            oculta = item.gradeishidden || item.gradehiddenbydate
+                        )
+                    }
+            )
+        }.getOrNull()
 
     private fun String.esNotaReal(): Boolean =
         isNotBlank() && this != "-" && !equals("Error", ignoreCase = true)

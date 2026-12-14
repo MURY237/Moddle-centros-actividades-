@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -223,6 +224,7 @@ private fun iconoDe(tono: Tono): ImageVector = when (tono) {
     Tono.AVISO -> Icons.Default.WarningAmber
     Tono.PELIGRO -> Icons.Default.ErrorOutline
     Tono.INFO, Tono.NEUTRO -> Icons.Default.Info
+    Tono.OCULTA -> Icons.Default.VisibilityOff
 }
 
 /**

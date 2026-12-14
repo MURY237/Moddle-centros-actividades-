@@ -319,6 +319,21 @@ Las notas con palabras («Apto», «No apto», «Insuficiente»…) también se 
 Lo que se corrige se guarda solo en el móvil —Moodle no se entera— y se borra al cerrar
 sesión.
 
+## Notas ocultas
+
+Un profesor puede ocultar una nota en el libro de calificaciones, para siempre o hasta una
+fecha, o no haberla publicado aún. En la web de Moodle el alumno ve «-». Desde la 2.10:
+
+1. La app lee el libro de cada asignatura una vez por carga (para tareas y cuestionarios) y
+   apunta qué notas tiene ocultas (`gradeishidden`, `gradehiddenbydate`).
+2. Una nota es **oculta** si el libro la marca así, o si el libro responde sin enseñarla pero
+   la app la conoce por la propia actividad (la tarea, el cuestionario o una carga anterior,
+   de cuando aún se veía). Si el centro no deja leer el libro, no se puede saber y no se marca.
+3. Se pinta en **morado**: la nota si se conoce y, si no, «Oculta». En «Notas» no cuenta como
+   aprobada ni suspensa; el resumen enseña cuántas hay. En «Tareas» la nota dice «· oculta».
+4. Cuando el profesor la publica, sale con su color (verde o rojo) y llega el aviso «Nota
+   publicada», aunque la nota sea la misma que ya se veía en morado.
+
 ## Marcar como entregada
 
 Un examen o una actividad sin nada que subir se queda en «No entregada» para siempre,

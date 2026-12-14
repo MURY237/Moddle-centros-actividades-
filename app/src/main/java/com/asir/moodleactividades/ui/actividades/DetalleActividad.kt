@@ -192,7 +192,7 @@ private fun CabeceraDetalle(actividad: Actividad) {
             actividad.estado.tono()
         )
         EtiquetaEstado(actividad.tipo.etiqueta, Tono.NEUTRO, conPunto = false)
-        actividad.nota?.let { nota -> EtiquetaEstado(textoNota(nota, actividad.notaMaxima), Tono.INFO, conPunto = false) }
+        actividad.nota?.let { nota -> EtiquetaEstado(textoNota(nota, actividad.notaMaxima, actividad.notaOculta), tonoNota(actividad), conPunto = false) }
     }
 
     Text(
@@ -374,6 +374,9 @@ private fun tamanoLegible(bytes: Long): String = when {
     else -> String.format(Locale.getDefault(), "%.1f MB", bytes / (1024.0 * 1024))
 }
 
-/** «Nota 1,80 / 2»: sin el máximo, un 1,80 no dice nada. */
-internal fun textoNota(nota: String, maxima: Double?): String =
-    "Nota $nota" + maxima?.let { " / " + Aprobado.cifra(it) }.orEmpty()
+/** «Nota 1,80 / 2»: sin el máximo, un 1,80 no dice nada. Si Moodle la oculta, se dice. */
+internal fun textoNota(nota: String, maxima: Double?, oculta: Boolean = false): String =
+    "Nota $nota" + maxima?.let { " / " + Aprobado.cifra(it) }.orEmpty() + if (oculta) " · oculta" else ""
+
+/** En morado mientras Moodle la tenga oculta. */
+internal fun tonoNota(actividad: Actividad): Tono = if (actividad.notaOculta) Tono.OCULTA else Tono.INFO

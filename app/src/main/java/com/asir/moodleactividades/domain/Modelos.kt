@@ -63,6 +63,8 @@ data class Actividad(
     val adjuntos: List<Adjunto> = emptyList(),
     /** Sobre cuánto es la tarea, cuando Moodle lo dice. */
     val notaMaxima: Double? = null,
+    /** La nota se conoce, pero en el libro de calificaciones de Moodle está oculta. */
+    val notaOculta: Boolean = false,
     /**
      * El alumno la ha dado por entregada aunque Moodle no lo sepa: un examen que solo tiene
      * nota no tiene nada que subir. No se guarda en la copia: se aplica al leerla.
@@ -85,7 +87,13 @@ data class Calificacion(
     val esTotalDelCurso: Boolean,
     val tipo: TipoActividad,
     val fecha: Long? = null,
-    val url: String? = null
+    val url: String? = null,
+    /**
+     * Moodle no se la enseña al alumno: el profesor la tiene oculta o aún no la ha publicado
+     * en el libro de calificaciones. Puede tener nota igualmente, si la app la conoce por la
+     * propia actividad.
+     */
+    val oculta: Boolean = false
 ) {
     val calificada: Boolean get() = nota.isNotBlank()
 

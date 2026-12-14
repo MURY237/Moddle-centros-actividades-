@@ -97,7 +97,8 @@ private val Formas = Shapes(
  * Tono de un estado. Cada pantalla pinta «entregado», «pendiente» o «vencido» con estos, y
  * no con colores sueltos: así una misma cosa se ve igual en todas partes.
  */
-enum class Tono { NEUTRO, INFO, EXITO, AVISO, PELIGRO }
+/** OCULTA: una nota que Moodle no enseña al alumno; en morado hasta que se publique. */
+enum class Tono { NEUTRO, INFO, EXITO, AVISO, PELIGRO, OCULTA }
 
 /** El color del texto o icono y el del fondo suave sobre el que va. */
 @Immutable
@@ -108,7 +109,8 @@ private val TonosClaros = mapOf(
     Tono.INFO to ColoresTono(Color(0xFF1F5FD1), Color(0xFFE6EDFB)),
     Tono.EXITO to ColoresTono(Color(0xFF1B7F4E), Color(0xFFE3F4EA)),
     Tono.AVISO to ColoresTono(Color(0xFF9A5B00), Color(0xFFFDF1DC)),
-    Tono.PELIGRO to ColoresTono(Color(0xFFB42318), Color(0xFFFDE8E7))
+    Tono.PELIGRO to ColoresTono(Color(0xFFB42318), Color(0xFFFDE8E7)),
+    Tono.OCULTA to ColoresTono(Color(0xFF6E3FB5), Color(0xFFF1EAFC))
 )
 
 private val TonosOscuros = mapOf(
@@ -116,7 +118,8 @@ private val TonosOscuros = mapOf(
     Tono.INFO to ColoresTono(Color(0xFFA8C3FF), Color(0xFF1C2A4D)),
     Tono.EXITO to ColoresTono(Color(0xFF6FD3A0), Color(0xFF133427)),
     Tono.AVISO to ColoresTono(Color(0xFFF2B45A), Color(0xFF3A2A10)),
-    Tono.PELIGRO to ColoresTono(Color(0xFFFF8F86), Color(0xFF3F1A18))
+    Tono.PELIGRO to ColoresTono(Color(0xFFFF8F86), Color(0xFF3F1A18)),
+    Tono.OCULTA to ColoresTono(Color(0xFFCDB2F7), Color(0xFF2F2346))
 )
 
 /**

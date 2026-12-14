@@ -120,10 +120,12 @@ fun DetalleNotaContenido(
                 }
             }
             EtiquetaEstado(
-                texto = when (veredicto.aprobada) {
-                    true -> "Aprobada"
-                    false -> "Suspensa"
-                    null -> if (calificacion.calificada) "Sin decidir" else "Sin calificar"
+                texto = when {
+                    calificacion.oculta -> "Oculta"
+                    veredicto.aprobada == true -> "Aprobada"
+                    veredicto.aprobada == false -> "Suspensa"
+                    calificacion.calificada -> "Sin decidir"
+                    else -> "Sin calificar"
                 },
                 tono = tonoDe(calificacion, veredicto)
             )
@@ -232,6 +234,19 @@ private fun CampoMaxima(calificacion: Calificacion, actual: AjusteNota, alAjusta
 }
 
 private fun explicacion(calificacion: Calificacion, veredicto: Veredicto): String {
+    val razon = explicacionDelAprobado(calificacion, veredicto)
+    if (!calificacion.oculta) return razon
+    return if (calificacion.calificada) {
+        "En Moodle está oculta: tu profesor aún no la ha publicado en el libro de " +
+            "calificaciones, pero la app la conoce por la propia actividad. Cuando la publique " +
+            "saldrá con su color y te llegará un aviso. " + razon
+    } else {
+        "En Moodle está oculta: tu profesor aún no la ha publicado. Cuando lo haga, saldrá " +
+            "aquí con su color y te llegará un aviso."
+    }
+}
+
+private fun explicacionDelAprobado(calificacion: Calificacion, veredicto: Veredicto): String {
     val maxima = veredicto.notaMaxima?.let(Aprobado::cifra)
     val mitad = veredicto.notaMaxima?.let { Aprobado.cifra(it / 2) }
     return when (veredicto.origen) {

@@ -70,4 +70,24 @@ class DtosTest {
         assertEquals("alumno1", info.usuario)
         assertEquals(42L, info.userid)
     }
+
+    @Test
+    fun `el libro de calificaciones dice que notas estan ocultas`() {
+        // Recorte de gradereport_user_get_grade_items visto por un alumno.
+        val crudo = """
+            {"usergrades":[{"courseid":7,"userid":42,"gradeitems":[
+              {"id":1,"itemname":"Práctica 1","itemtype":"mod","itemmodule":"assign","iteminstance":12,
+               "cmid":500,"gradeformatted":"8,00","grademax":10,"gradeishidden":false},
+              {"id":2,"itemname":"Práctica 2","itemtype":"mod","itemmodule":"assign","iteminstance":13,
+               "cmid":501,"gradeformatted":"-","grademax":10,"gradeishidden":true},
+              {"id":3,"itemname":"Examen","itemtype":"mod","itemmodule":"quiz","iteminstance":81,
+               "cmid":502,"gradeformatted":"","grademax":10,"gradehiddenbydate":true}
+            ]}],"warnings":[]}
+        """.trimIndent()
+
+        val items = MoodleClient.json.decodeFromString<NotasCursoDto>(crudo).usergrades.single().gradeitems
+
+        assertEquals(listOf(false, true, false), items.map { it.gradeishidden })
+        assertEquals(listOf(false, false, true), items.map { it.gradehiddenbydate })
+    }
 }
