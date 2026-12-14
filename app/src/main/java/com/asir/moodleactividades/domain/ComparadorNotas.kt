@@ -8,7 +8,8 @@ package com.asir.moodleactividades.domain
 object ComparadorNotas {
 
     /**
-     * Una nota es nueva cuando esa misma actividad ya se conocía y su calificación ha cambiado.
+     * Una nota es nueva cuando esa misma actividad ya se conocía y su calificación ha cambiado,
+     * o cuando estaba oculta y el profesor la ha publicado, aunque sea la misma nota.
      * Lo que aparece por primera vez no cuenta: eso es una actividad nueva, no una corrección,
      * y en la primera sincronización avisaría del curso entero de golpe.
      */
@@ -16,14 +17,14 @@ object ComparadorNotas {
         antes: List<NotasDeCurso>,
         ahora: List<NotasDeCurso>
     ): List<Calificacion> {
-        val previas = antes.flatMap { it.calificaciones }.associate { it.clave to it.nota }
+        val previas = antes.flatMap { it.calificaciones }.associateBy { it.clave }
         return ahora.flatMap { it.calificaciones }
             // El total del curso se mueve con cada nota; avisar de él sería avisar dos veces.
             .filterNot { it.esTotalDelCurso }
             .filter { it.calificada }
             .filter { actual ->
                 val anterior = previas[actual.clave]
-                anterior != null && anterior != actual.nota
+                anterior != null && (anterior.nota != actual.nota || (anterior.oculta && !actual.oculta))
             }
     }
 }

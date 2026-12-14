@@ -131,7 +131,11 @@ data class ItemNotaDto(
     val percentageformatted: String = "",
     val grademax: Double = 0.0,
     val gradedategraded: Long? = null,
-    val gradedatesubmitted: Long? = null
+    val gradedatesubmitted: Long? = null,
+    /** El profesor la tiene oculta: al alumno se le enseña «-» en vez de la nota. */
+    val gradeishidden: Boolean = false,
+    /** Oculta hasta una fecha: en su lugar se enseña cuándo se entregó. */
+    val gradehiddenbydate: Boolean = false
 )
 
 @Serializable

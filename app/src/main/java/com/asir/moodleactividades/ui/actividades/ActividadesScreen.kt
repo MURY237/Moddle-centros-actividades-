@@ -473,7 +473,7 @@ fun TarjetaActividad(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     EtiquetaEstado(actividad.estado.etiqueta, tono)
-                    actividad.nota?.let { nota -> EtiquetaEstado(textoNota(nota, actividad.notaMaxima), Tono.INFO, conPunto = false) }
+                    actividad.nota?.let { nota -> EtiquetaEstado(textoNota(nota, actividad.notaMaxima, actividad.notaOculta), tonoNota(actividad), conPunto = false) }
                     if (actividad.adjuntos.isNotEmpty()) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(

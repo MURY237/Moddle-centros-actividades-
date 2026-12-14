@@ -74,7 +74,7 @@ class NotasViewModel(
         // la carga anterior. Cuando Tareas guarda la suya, se añaden sin preguntar a Moodle.
         viewModelScope.launch {
             repositorio.actividadesGuardadas.collect {
-                _estado.update { aplicarFiltro(it.copy(todos = repositorio.completarConCuestionarios(it.todos))) }
+                _estado.update { aplicarFiltro(it.copy(todos = repositorio.completarConActividades(it.todos))) }
             }
         }
     }

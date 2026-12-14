@@ -115,6 +115,9 @@ object Muestras {
                 nota(redes, "Práctica 2: STP y EtherChannel", "6,75", dias = 18),
                 nota(redes, "Cuestionario OSPF", "4,20", TipoActividad.CUESTIONARIO, dias = 6),
                 nota(redes, "Repaso de ACL", "1,80", TipoActividad.CUESTIONARIO, maxima = 2.0, dias = 3),
+                // Oculta en Moodle: una que la app conoce (en morado con su nota) y otra que no.
+                nota(redes, "Examen práctico de switching", "6,40", dias = 1).copy(oculta = true),
+                nota(redes, "Práctica 4: DHCP y NAT", "", dias = 1).copy(oculta = true),
                 nota(redes, "Práctica 3: VLAN y enrutamiento entre VLAN", "", url = null)
             )
         ),

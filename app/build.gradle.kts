@@ -102,8 +102,8 @@ android {
         // siquiera aplica la cadena de rotación de firma (ver «Cambiar de clave» en el README).
         minSdk = 29
         targetSdk = 35
-        versionCode = 66
-        versionName = "2.9.1"
+        versionCode = 67
+        versionName = "2.10"
 
         // Configuración pública (la clave publicable de Supabase y la de Firebase lo son por
         // diseño) como recursos, igual que hace el plugin de google-services, y no como

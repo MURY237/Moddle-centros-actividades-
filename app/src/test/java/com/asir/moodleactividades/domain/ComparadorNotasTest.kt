@@ -70,4 +70,19 @@ class ComparadorNotasTest {
             ComparadorNotas.recienPublicadas(antes, ahora).map { it.curso }
         )
     }
+
+    @Test
+    fun `una nota oculta que se publica se avisa aunque sea la misma`() {
+        val antes = listOf(curso("Redes", nota("Redes", "Práctica 1", "8,00").copy(oculta = true)))
+        val ahora = listOf(curso("Redes", nota("Redes", "Práctica 1", "8,00")))
+
+        assertEquals(listOf("Práctica 1"), nombresPublicados(antes, ahora))
+    }
+
+    @Test
+    fun `una nota que sigue oculta y no cambia no se avisa`() {
+        val oculta = nota("Redes", "Práctica 1", "8,00").copy(oculta = true)
+
+        assertEquals(emptyList<String>(), nombresPublicados(listOf(curso("Redes", oculta)), listOf(curso("Redes", oculta))))
+    }
 }

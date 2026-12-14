@@ -269,15 +269,18 @@ private fun Resumen(estado: NotasUiState) {
         .filter { estado.asignatura == null || it.curso == estado.asignatura }
         .flatMap { it.calificaciones }
         .filter { it.calificada }
-    val veredictos = calificaciones.map { estado.veredicto(it).aprobada }
+    // Una nota oculta aún no cuenta como aprobada ni suspensa: Moodle no la ha publicado.
+    val (ocultas, visibles) = calificaciones.partition { it.oculta }
+    val veredictos = visibles.map { estado.veredicto(it).aprobada }
     val aprobadas = veredictos.count { it == true }
     val suspensas = veredictos.count { it == false }
 
     FranjaResumen(
-        listOf(
+        listOfNotNull(
             Metrica(calificaciones.size.toString(), "Con nota", Tono.INFO),
             Metrica(aprobadas.toString(), "Aprobadas", Tono.EXITO),
-            Metrica(suspensas.toString(), "Suspensas", Tono.PELIGRO)
+            Metrica(suspensas.toString(), "Suspensas", Tono.PELIGRO),
+            Metrica(ocultas.size.toString(), "Ocultas", Tono.OCULTA).takeIf { ocultas.isNotEmpty() }
         ),
         modifier = Modifier.padding(horizontal = Espacio.lateral)
     )
@@ -401,7 +404,7 @@ private fun FilaCalificacion(calificacion: Calificacion, veredicto: Veredicto, a
 @Composable
 internal fun CasillaNota(calificacion: Calificacion, veredicto: Veredicto, modifier: Modifier = Modifier) {
     val colores = tonoDe(calificacion, veredicto).colores()
-    val texto = calificacion.nota.ifBlank { "—" }
+    val texto = calificacion.nota.ifBlank { if (calificacion.oculta) "Oculta" else "—" }
     Box(
         modifier = modifier
             .widthIn(min = 52.dp)
@@ -421,6 +424,7 @@ internal fun CasillaNota(calificacion: Calificacion, veredicto: Veredicto, modif
 }
 
 private fun detalleDe(calificacion: Calificacion, veredicto: Veredicto): String = buildString {
+    if (calificacion.oculta) append("Oculta en Moodle · ")
     append(if (calificacion.calificada) calificacion.tipo.etiqueta else "Sin calificar")
     veredicto.notaMaxima?.let { maxima ->
         append(" · sobre ").append(Aprobado.cifra(maxima))
@@ -436,7 +440,9 @@ private fun detalleDe(calificacion: Calificacion, veredicto: Veredicto): String 
     calificacion.fecha?.let { append(" · ").append(formatearFecha(it)) }
 }
 
+/** Oculta en morado; cuando Moodle la publica, el color de aprobada o suspensa. */
 internal fun tonoDe(calificacion: Calificacion, veredicto: Veredicto): Tono = when {
+    calificacion.oculta -> Tono.OCULTA
     !calificacion.calificada -> Tono.NEUTRO
     else -> when (veredicto.aprobada) {
         true -> Tono.EXITO
