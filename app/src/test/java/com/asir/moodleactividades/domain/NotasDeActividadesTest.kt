@@ -161,4 +161,20 @@ class NotasDeActividadesTest {
         assertEquals(true, NotasDeActividades.comoCalificacion(tarea("7", oculta = true)).oculta)
         assertEquals(false, NotasDeActividades.comoCalificacion(tarea("7", oculta = false)).oculta)
     }
+
+    @Test
+    fun `una tarea oculta sin nota conocida sale como oculta y sin nota`() {
+        val resultado = NotasDeActividades.completar(listOf(curso()), listOf(tarea(null, oculta = true)))
+
+        val calificacion = resultado.single().calificaciones.single()
+        assertEquals("", calificacion.nota)
+        assertEquals(true, calificacion.oculta)
+    }
+
+    @Test
+    fun `una tarea sin nota y no oculta no se anade`() {
+        val resultado = NotasDeActividades.completar(listOf(curso()), listOf(tarea(null, oculta = false)))
+
+        assertEquals(emptyList<Calificacion>(), resultado.single().calificaciones)
+    }
 }

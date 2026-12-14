@@ -82,4 +82,20 @@ class DiagnosticoCuestionariosTest {
         assertTrue(texto, "el centro no publica la lista" in texto)
         assertEquals(true, texto.contains("Moodle devuelve 0 cuestionarios:"))
     }
+
+    @Test
+    fun `dice si el libro se puede leer y que notas ocultas ha visto`() {
+        val conLibro = diagnostico().copy(
+            librosLeidos = 6,
+            asignaturas = 7,
+            ocultas = listOf("Redes · Práctica 4 (sin nota)", "Redes · Examen (6,40)")
+        ).comoTexto(zona)
+        val sinLibro = diagnostico().copy(librosLeidos = 0, asignaturas = 7).comoTexto(zona)
+
+        assertTrue(conLibro, "Libro de calificaciones: se lee en 6 de 7 asignaturas" in conLibro)
+        assertTrue(conLibro, "Notas ocultas detectadas: 2" in conLibro)
+        assertTrue(conLibro, "   · Redes · Examen (6,40)" in conLibro)
+        assertTrue(sinLibro, "no deja leerlo en ninguna de tus 7 asignaturas" in sinLibro)
+        assertFalse(diagnostico().comoTexto(zona), "Libro de calificaciones" in diagnostico().comoTexto(zona))
+    }
 }

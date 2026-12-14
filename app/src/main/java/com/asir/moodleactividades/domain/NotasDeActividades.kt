@@ -28,15 +28,17 @@ object NotasDeActividades {
      * Completa lo leído del libro con lo que se sabe por las actividades:
      * - Una calificación que el libro trae sin nota se rellena con la de su actividad, y queda
      *   como oculta: si el libro no la enseña, en Moodle no se ve.
-     * - Un cuestionario con nota que falta en el libro se añade; una tarea, solo si se sabe
-     *   que está oculta (el libro puede no listar las actividades ocultas).
+     * - Un cuestionario con nota que falta en el libro se añade, y cualquier actividad oculta
+     *   también, con nota o sin ella: con la configuración por defecto, Moodle no lista al
+     *   alumno las notas ocultas, y así al menos se sabe que están.
      *
      * Una actividad se reconoce por su enlace o, si el libro no lo trae, por tipo y nombre.
      * Aplicarlo dos veces no duplica nada.
      */
     fun completar(cursos: List<NotasDeCurso>, actividades: List<Actividad>): List<NotasDeCurso> {
+        // Con nota o, aunque no se sepa cuál, oculta: también tiene que salir, en morado.
         val porCurso = actividades
-            .filter { it.tipo in TIPOS_CON_NOTA && !it.nota.isNullOrBlank() }
+            .filter { it.tipo in TIPOS_CON_NOTA && (!it.nota.isNullOrBlank() || it.notaOculta) }
             .groupBy { it.curso }
         if (porCurso.isEmpty()) return cursos
 

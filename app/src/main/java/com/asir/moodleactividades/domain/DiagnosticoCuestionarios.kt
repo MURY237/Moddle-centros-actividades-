@@ -20,7 +20,12 @@ data class DiagnosticoCuestionarios(
     val errorLista: String?,
     val total: Int,
     val revisados: List<Fila>,
-    val ahora: Long
+    val ahora: Long,
+    /** En cuántas asignaturas deja leer el libro de calificaciones; null si no se miró. */
+    val librosLeidos: Int? = null,
+    val asignaturas: Int = 0,
+    /** «Asignatura · actividad (nota)» de las notas ocultas de la última carga de Tareas. */
+    val ocultas: List<String> = emptyList()
 ) {
     data class Fila(
         val nombre: String,
@@ -47,6 +52,21 @@ data class DiagnosticoCuestionarios(
                 "hace $minutos min · exámenes leídos por su API: ${siNo(cargaConApi)} · " +
                     "$enLaLista en la lista"
             )
+        }
+
+        if (librosLeidos != null) {
+            append("Libro de calificaciones: ")
+            appendLine(
+                when {
+                    asignaturas == 0 -> "no se sabe en qué asignaturas estás"
+                    librosLeidos == 0 -> "no deja leerlo en ninguna de tus $asignaturas asignaturas, así " +
+                        "que las notas ocultas no se pueden detectar"
+                    else -> "se lee en $librosLeidos de $asignaturas asignaturas"
+                }
+            )
+            append("Notas ocultas detectadas: ").appendLine(ocultas.size.toString())
+            ocultas.take(MAX_OCULTAS).forEach { appendLine("   · $it") }
+            if (ocultas.size > MAX_OCULTAS) appendLine("   · y ${ocultas.size - MAX_OCULTAS} más")
         }
 
         append("Funciones que permite el centro: ")
@@ -91,6 +111,7 @@ data class DiagnosticoCuestionarios(
         Instant.ofEpochSecond(segundos).atZone(zona).format(FORMATO)
 
     companion object {
+        private const val MAX_OCULTAS = 15
         private val FORMATO: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
 
         val FUNCIONES = listOf(
