@@ -256,7 +256,10 @@ class ActividadesRepository(
                         descripcion = cuestionario.intro,
                         notaMaxima = cuestionario.grade.takeIf { it > 0 },
                         notaOculta = libros[cuestionario.course].let { libro ->
-                            NotaOculta.es(nota, libro, libro?.de("quiz", cuestionario.id))
+                            NotaOculta.es(
+                                nota, libro, libro?.de("quiz", cuestionario.id),
+                                calificable = cuestionario.grade > 0
+                            )
                         }
                     )
                 }
@@ -372,7 +375,11 @@ class ActividadesRepository(
                     url = "${cliente.urlSitio}mod/assign/view.php?id=${tarea.cmid}",
                     nota = notaConocida,
                     notaMaxima = tarea.grade.takeIf { it > 0 },
-                    notaOculta = NotaOculta.es(notaConocida, libro, libro?.de("assign", tarea.id)),
+                    // grade 0 es «sin calificación»: esa tarea no está en el libro y no es que se oculte.
+                    notaOculta = NotaOculta.es(
+                        notaConocida, libro, libro?.de("assign", tarea.id),
+                        calificable = tarea.grade != 0.0
+                    ),
                     descripcion = tarea.intro,
                     adjuntos = (tarea.introattachments + tarea.introfiles)
                         .filter { it.filename.isNotBlank() && it.fileurl.isNotBlank() }
@@ -494,6 +501,11 @@ class ActividadesRepository(
         }.getOrNull()
         val nombresDeCurso = runCatching { misCursos(cliente, sesion) }.getOrDefault(emptyList())
             .associate { it.id to it.fullname.ifBlank { it.shortname } }
+        // Sin libro no se puede saber qué nota está oculta: conviene ver si el centro lo abre.
+        val libros = librosDeCalificaciones(cliente, nombresDeCurso.keys.toList())
+        val ocultas = guardada?.actividades.orEmpty()
+            .filter { it.notaOculta }
+            .map { "${it.curso} · ${it.nombre}" + (it.nota?.let { nota -> " ($nota)" } ?: " (sin nota)") }
         val lista = runCatching {
             cliente.decodificar<CuestionariosDto>(cliente.invocar("mod_quiz_get_quizzes_by_courses"))
         }
@@ -518,7 +530,10 @@ class ActividadesRepository(
             errorLista = lista.exceptionOrNull()?.let(::describirFallo),
             total = cuestionarios.size,
             revisados = revisados,
-            ahora = ahora
+            ahora = ahora,
+            librosLeidos = libros.values.count { it != null },
+            asignaturas = libros.size,
+            ocultas = ocultas
         )
     }
 
@@ -708,9 +723,12 @@ class ActividadesRepository(
                     mapOf("courseid" to idCurso.toString())
                 )
             )
+            val items = dto.usergrades.flatMap { it.gradeitems }
+            // Un libro que responde trae al menos el total del curso. Uno vacío no ha dicho
+            // nada: tomarlo por bueno daría por ocultas todas las notas del curso.
+            if (items.isEmpty()) return@runCatching null
             LibroCurso(
-                dto.usergrades
-                    .flatMap { it.gradeitems }
+                items
                     .filter { !it.itemmodule.isNullOrBlank() && it.iteminstance > 0 }
                     .associate { item ->
                         LibroCurso.clave(item.itemmodule.orEmpty(), item.iteminstance) to EntradaLibro(

@@ -32,10 +32,26 @@ class LibroCalificacionesTest {
     }
 
     @Test
-    fun `sin nota o sin libro no se marca nada`() {
-        assertFalse(NotaOculta.es(null, libro, libro.de("assign", 2)))
-        assertFalse(NotaOculta.es("", libro, libro.de("assign", 2)))
+    fun `oculta en el libro lo esta aunque no se sepa la nota`() {
+        assertTrue(NotaOculta.es(null, libro, libro.de("assign", 2)))
+    }
+
+    @Test
+    fun `una actividad calificable que el libro ni lista esta oculta, aunque no se sepa la nota`() {
+        assertTrue(NotaOculta.es(null, libro, libro.de("assign", 99)))
+        // Sin calificación (grade 0) no está en el libro porque no tiene nota, no por ocultarla.
+        assertFalse(NotaOculta.es(null, libro, libro.de("assign", 99), calificable = false))
+    }
+
+    @Test
+    fun `listada sin nota y sin nota conocida no esta oculta, solo sin calificar`() {
+        assertFalse(NotaOculta.es(null, libro, libro.de("assign", 3)))
+    }
+
+    @Test
+    fun `sin libro no se marca nada`() {
         assertFalse(NotaOculta.es("6", null, null))
+        assertFalse(NotaOculta.es(null, null, null))
     }
 
     @Test

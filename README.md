@@ -326,9 +326,21 @@ fecha, o no haberla publicado aún. En la web de Moodle el alumno ve «-». Desd
 
 1. La app lee el libro de cada asignatura una vez por carga (para tareas y cuestionarios) y
    apunta qué notas tiene ocultas (`gradeishidden`, `gradehiddenbydate`).
-2. Una nota es **oculta** si el libro la marca así, o si el libro responde sin enseñarla pero
-   la app la conoce por la propia actividad (la tarea, el cuestionario o una carga anterior,
-   de cuando aún se veía). Si el centro no deja leer el libro, no se puede saber y no se marca.
+2. Una nota es **oculta** si:
+   - el libro la marca así (las «ocultas hasta una fecha» se listan con esa marca);
+   - el libro **ni la lista** y la actividad se califica. Con la configuración por defecto de
+     Moodle, una nota oculta del todo no sale en el libro del alumno, ni siquiera con «-»
+     (desde la 2.10.1);
+   - el libro la lista sin nota, pero la app la conoce por la propia actividad o por una
+     carga anterior, de cuando aún se veía.
+
+   Si el centro no deja leer el libro, no se puede saber y no se marca. En «Notas», el botón
+   del final dice en cuántas asignaturas se lee el libro y qué notas ocultas ha visto.
+
+   **El valor de una nota oculta solo llega si la cuenta puede verlo.** A un alumno, Moodle
+   no le envía el número (solo «-» o nada), y la app no intenta saltarse ese permiso: la
+   enseña como «Oculta». Con una cuenta que tenga `moodle/grade:viewhidden` (profesorado,
+   administración), Moodle sí lo envía y sale en morado con su nota.
 3. Se pinta en **morado**: la nota si se conoce y, si no, «Oculta». En «Notas» no cuenta como
    aprobada ni suspensa; el resumen enseña cuántas hay. En «Tareas» la nota dice «· oculta».
 4. Cuando el profesor la publica, sale con su color (verde o rojo) y llega el aviso «Nota

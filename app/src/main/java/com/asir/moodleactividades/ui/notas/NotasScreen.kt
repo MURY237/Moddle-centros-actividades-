@@ -125,7 +125,7 @@ private fun DialogoDiagnostico(texto: String, alCerrar: () -> Unit) {
     val portapapeles = LocalClipboardManager.current
     AlertDialog(
         onDismissRequest = alCerrar,
-        title = { Text("Exámenes tipo test") },
+        title = { Text("Notas ocultas y exámenes") },
         text = {
             SelectionContainer {
                 Text(
@@ -251,7 +251,7 @@ fun NotasContenido(
                             .padding(horizontal = Espacio.lateral)
                     ) {
                         Text(
-                            if (estado.diagnosticando) "Comprobando exámenes…" else "¿Falta algún examen tipo test? Comprobar",
+                            if (estado.diagnosticando) "Comprobando…" else "¿Falta alguna nota oculta o examen? Comprobar",
                             textAlign = TextAlign.Center
                         )
                     }

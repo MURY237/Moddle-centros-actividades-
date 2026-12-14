@@ -192,7 +192,7 @@ private fun CabeceraDetalle(actividad: Actividad) {
             actividad.estado.tono()
         )
         EtiquetaEstado(actividad.tipo.etiqueta, Tono.NEUTRO, conPunto = false)
-        actividad.nota?.let { nota -> EtiquetaEstado(textoNota(nota, actividad.notaMaxima, actividad.notaOculta), tonoNota(actividad), conPunto = false) }
+        EtiquetaNota(actividad)
     }
 
     Text(
@@ -380,3 +380,14 @@ internal fun textoNota(nota: String, maxima: Double?, oculta: Boolean = false): 
 
 /** En morado mientras Moodle la tenga oculta. */
 internal fun tonoNota(actividad: Actividad): Tono = if (actividad.notaOculta) Tono.OCULTA else Tono.INFO
+
+/** La nota, en morado si está oculta; «Nota oculta» si lo está y no se sabe cuál es. */
+@Composable
+internal fun EtiquetaNota(actividad: Actividad) {
+    val nota = actividad.nota
+    if (nota != null) {
+        EtiquetaEstado(textoNota(nota, actividad.notaMaxima, actividad.notaOculta), tonoNota(actividad), conPunto = false)
+    } else if (actividad.notaOculta) {
+        EtiquetaEstado("Nota oculta", Tono.OCULTA, conPunto = false)
+    }
+}
