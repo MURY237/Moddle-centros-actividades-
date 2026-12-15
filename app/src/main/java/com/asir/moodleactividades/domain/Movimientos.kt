@@ -107,6 +107,19 @@ data class Movimiento(
 }
 
 /**
+ * Un movimiento de verdad no se repite idéntico: la nota que se retira se retira una vez. La
+ * 2.11 apuntaba el mismo cada hora cuando dos calificaciones de una asignatura se llamaban
+ * igual; esto quita esas repeticiones del registro, todas, porque ninguna era real.
+ */
+object LimpiezaMovimientos {
+
+    fun sinRepetidos(movimientos: List<Movimiento>): List<Movimiento> {
+        val veces = movimientos.groupingBy { it.firma }.eachCount()
+        return movimientos.filter { veces.getValue(it.firma) == 1 }
+    }
+}
+
+/**
  * Cómo se cuenta un movimiento, igual en la notificación que en la lista: un título que se
  * entiende solo («Nota nueva: 8,50 / 10»), una línea de contexto y los detalles.
  */
