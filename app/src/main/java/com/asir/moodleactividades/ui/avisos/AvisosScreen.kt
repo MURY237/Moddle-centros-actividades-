@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -113,6 +114,7 @@ fun AvisosScreen(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AvisosContenido(
     estado: AvisosUiState,
@@ -221,7 +223,7 @@ fun AvisosContenido(
 
 // ---------------------------------------------------------------------- movimientos
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun ListaMovimientos(estado: AvisosUiState, acciones: AccionesAvisos, ahora: Long) {
     if (estado.movimientos.isEmpty()) {
