@@ -185,6 +185,14 @@ class CapturasTest {
         AvisosContenido(Muestras.avisos, AccionesAvisos(), ahora = Muestras.ahora)
     }
 
+    @Test fun movimientos() = capturar("31-movimientos", alto = 1400) {
+        AvisosContenido(Muestras.movimientos, AccionesAvisos(), ahora = Muestras.ahora)
+    }
+
+    @Test fun movimientosOscuro() = capturar("31-movimientos-oscuro", oscuro = true, alto = 1400) {
+        AvisosContenido(Muestras.movimientos, AccionesAvisos(), ahora = Muestras.ahora)
+    }
+
     @Test fun faltas() = capturar("25-faltas", alto = 1100) { FaltasContenido(Muestras.faltas, AccionesFaltas()) }
 
     @Test fun faltasOscuro() = capturar("25-faltas-oscuro", oscuro = true, alto = 1100) {

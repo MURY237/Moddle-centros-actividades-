@@ -77,7 +77,8 @@ class DtosTest {
         val crudo = """
             {"usergrades":[{"courseid":7,"userid":42,"gradeitems":[
               {"id":1,"itemname":"Práctica 1","itemtype":"mod","itemmodule":"assign","iteminstance":12,
-               "cmid":500,"gradeformatted":"8,00","grademax":10,"gradeishidden":false},
+               "cmid":500,"gradeformatted":"8,00","grademax":10,"gradeishidden":false,
+               "feedback":"<p>Bien hecho</p>","feedbackformat":1},
               {"id":2,"itemname":"Práctica 2","itemtype":"mod","itemmodule":"assign","iteminstance":13,
                "cmid":501,"gradeformatted":"-","grademax":10,"gradeishidden":true},
               {"id":3,"itemname":"Examen","itemtype":"mod","itemmodule":"quiz","iteminstance":81,
@@ -89,5 +90,6 @@ class DtosTest {
 
         assertEquals(listOf(false, true, false), items.map { it.gradeishidden })
         assertEquals(listOf(false, false, true), items.map { it.gradehiddenbydate })
+        assertEquals(listOf("<p>Bien hecho</p>", null, null), items.map { it.feedback })
     }
 }

@@ -21,6 +21,7 @@ import com.asir.moodleactividades.data.net.SsoLogin
 import com.asir.moodleactividades.ui.PantallaPrincipal
 import com.asir.moodleactividades.ui.login.LoginScreen
 import com.asir.moodleactividades.ui.login.LoginViewModel
+import com.asir.moodleactividades.ui.navegacion.Destino
 import com.asir.moodleactividades.ui.navegacion.Seccion
 import com.asir.moodleactividades.ui.theme.MoodleActividadesTheme
 
@@ -29,8 +30,8 @@ class MainActivity : ComponentActivity() {
     /** El enlace con el que vuelve el navegador tras entrar con iDEA; null si no hay. */
     private var enlaceEntrante by mutableStateOf<String?>(null)
 
-    /** La sección que pide una notificación al tocarla; null si no hay. */
-    private var seccionPedida by mutableStateOf<Seccion?>(null)
+    /** Adónde lleva una notificación al tocarla; null si no hay. */
+    private var destinoPedido by mutableStateOf<Destino?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -39,7 +40,7 @@ class MainActivity : ComponentActivity() {
         // se volvería a procesar el enlace de iDEA o a saltar a la sección de la notificación.
         if (savedInstanceState == null) {
             enlaceEntrante = enlaceDeSso(intent)
-            seccionPedida = seccionDe(intent)
+            destinoPedido = destinoDe(intent)
         }
         val dependencias = (application as AppActividades).dependencias
         setContent {
@@ -49,8 +50,8 @@ class MainActivity : ComponentActivity() {
                         dependencias = dependencias,
                         enlaceSso = enlaceEntrante,
                         alConsumirEnlace = { enlaceEntrante = null },
-                        seccionPedida = seccionPedida,
-                        alConsumirSeccion = { seccionPedida = null }
+                        destinoPedido = destinoPedido,
+                        alConsumirDestino = { destinoPedido = null }
                     )
                 }
             }
@@ -61,19 +62,28 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         enlaceDeSso(intent)?.let { enlaceEntrante = it }
-        seccionDe(intent)?.let { seccionPedida = it }
+        destinoDe(intent)?.let { destinoPedido = it }
     }
 
     private fun enlaceDeSso(intent: Intent?): String? =
         intent?.data?.takeIf { it.scheme in SsoLogin.ESQUEMAS_ACEPTADOS }?.toString()
 
-    /** Solo pestañas: una notificación no debe poder abrir a ciegas cualquier pantalla. */
-    private fun seccionDe(intent: Intent?): Seccion? =
-        intent?.getStringExtra(EXTRA_SECCION)
+    /**
+     * Solo pestañas: una notificación no debe poder abrir a ciegas cualquier pantalla. La
+     * clave solo busca una ficha entre lo ya cargado; si no la encuentra, no pasa nada.
+     */
+    private fun destinoDe(intent: Intent?): Destino? {
+        val seccion = intent?.getStringExtra(EXTRA_SECCION)
             ?.let { nombre -> Seccion.PESTANAS.firstOrNull { it.name == nombre } }
+            ?: return null
+        val clave = intent.getStringExtra(EXTRA_CLAVE)?.takeIf { it.isNotBlank() && it.length <= MAX_CLAVE }
+        return Destino(seccion, clave)
+    }
 
     companion object {
         const val EXTRA_SECCION = "seccion"
+        const val EXTRA_CLAVE = "clave"
+        private const val MAX_CLAVE = 500
     }
 }
 
@@ -83,8 +93,8 @@ private fun App(
     dependencias: Dependencias,
     enlaceSso: String?,
     alConsumirEnlace: () -> Unit,
-    seccionPedida: Seccion?,
-    alConsumirSeccion: () -> Unit
+    destinoPedido: Destino?,
+    alConsumirDestino: () -> Unit
 ) {
     var haySesion by rememberSaveable { mutableStateOf(dependencias.repositorio.sesionGuardada() != null) }
     // Cada entrada y salida estrena ViewModel: reutilizarlo arrastraría el estado de la sesión anterior.
@@ -99,8 +109,8 @@ private fun App(
         PantallaPrincipal(
             dependencias = dependencias,
             generacion = generacion,
-            seccionPedida = seccionPedida,
-            alConsumirSeccion = alConsumirSeccion,
+            destinoPedido = destinoPedido,
+            alConsumirDestino = alConsumirDestino,
             alCerrarSesion = {
                 dependencias.cerrarSesion()
                 generacion++

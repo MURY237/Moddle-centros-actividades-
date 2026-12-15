@@ -9,8 +9,20 @@ import kotlinx.serialization.json.Json
 @Serializable
 data class InstantaneaNotas(
     val cursos: List<NotasDeCurso>,
-    val momento: Long
-)
+    val momento: Long,
+    /**
+     * Desde la 2.11 cada asignatura dice si salió del libro de calificaciones y las notas
+     * traen el comentario del profesor. Una copia anterior no lo sabe: se compara con ella
+     * como entonces, sin dar por nuevos los comentarios ni lo que no estaba.
+     */
+    val formato: Int = 0
+) {
+    val legado: Boolean get() = formato < FORMATO_ACTUAL
+
+    companion object {
+        const val FORMATO_ACTUAL = 1
+    }
+}
 
 /**
  * Copia de las calificaciones de la última consulta. Sirve para dos cosas: enseñar las notas
@@ -23,7 +35,7 @@ class CacheCalificaciones(contexto: Context) {
 
     fun guardar(cursos: List<NotasDeCurso>, momento: Long = System.currentTimeMillis() / 1000) {
         val serializado = runCatching {
-            json.encodeToString(InstantaneaNotas(cursos, momento))
+            json.encodeToString(InstantaneaNotas(cursos, momento, InstantaneaNotas.FORMATO_ACTUAL))
         }.getOrNull() ?: return
         prefs.edit().putString(CLAVE, serializado).apply()
     }

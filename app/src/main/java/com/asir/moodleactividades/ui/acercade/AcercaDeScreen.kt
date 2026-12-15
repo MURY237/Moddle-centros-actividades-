@@ -63,7 +63,9 @@ fun AcercaDeScreen(
     alVerFaltasSeneca: () -> Unit,
     modifier: Modifier = Modifier,
     alVolver: (() -> Unit)? = null,
-    alCambiarGrupos: (Boolean) -> Unit = {}
+    alCambiarGrupos: (Boolean) -> Unit = {},
+    alCambiarCambios: (Boolean) -> Unit = {},
+    alCambiarMinutosNotas: (Int) -> Unit = {}
 ) {
     val contexto = LocalContext.current
 
@@ -86,7 +88,9 @@ fun AcercaDeScreen(
                 alCambiarAntelacion = alCambiarAntelacion,
                 alCambiarFrecuencia = alCambiarFrecuencia,
                 alCambiarHora = alCambiarHora,
-                alCambiarGrupos = alCambiarGrupos
+                alCambiarGrupos = alCambiarGrupos,
+                alCambiarCambios = alCambiarCambios,
+                alCambiarMinutosNotas = alCambiarMinutosNotas
             )
 
             SeccionAsistencia(

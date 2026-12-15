@@ -138,6 +138,12 @@ fun DetalleNotaContenido(
             modifier = Modifier.padding(top = Espacio.m)
         )
 
+        // Lo que el profesor escribió al corregir: antes solo se veía entrando en Moodle.
+        if (calificacion.comentario.isNotBlank()) {
+            TituloSeccion("Comentario del profesor", fondo = MaterialTheme.colorScheme.surface)
+            Text(text = calificacion.comentario, style = MaterialTheme.typography.bodyMedium)
+        }
+
         // Sin nota no hay nada que aprobar; la nota máxima sí se puede dejar puesta.
         if (calificacion.calificada) {
             TituloSeccion("Resultado", fondo = MaterialTheme.colorScheme.surface)

@@ -17,9 +17,7 @@ import com.asir.moodleactividades.data.PreferenciasAvisos
 import com.asir.moodleactividades.data.SesionStore
 import com.asir.moodleactividades.domain.Actividad
 import com.asir.moodleactividades.domain.Clasificador
-import com.asir.moodleactividades.domain.ComparadorNotas
 import com.asir.moodleactividades.domain.Programacion
-import com.asir.moodleactividades.domain.TipoActividad
 import java.time.LocalDateTime
 import java.util.concurrent.TimeUnit
 
@@ -34,29 +32,18 @@ class RecordatoriosWorker(
         if (sesionStore.leer() == null) return Result.success()
 
         val ajustes = PreferenciasAvisos(contexto).leer()
-        if (!ajustes.avisarEntregas && !ajustes.avisarNuevas && !ajustes.avisarNotas) {
-            return Result.success()
-        }
+        if (!ajustes.algunoDeMoodle) return Result.success()
 
-        val cache = CacheActividades(contexto)
-        val cacheNotas = CacheCalificaciones(contexto)
-        // Las dos copias se leen antes de consultar: la consulta las sobrescribe.
-        val instantaneaAnterior = cache.leer()
-        val anteriores = instantaneaAnterior?.actividades.orEmpty()
-        val notasAnteriores = cacheNotas.leer()?.cursos
-
-        val repositorio = ActividadesRepository(sesionStore, cache, cacheNotas)
+        // Lo que ha cambiado (notas, actividades nuevas, plazos…) lo detecta y lo avisa el
+        // propio repositorio al cargar, igual que cuando se refresca en pantalla.
+        val repositorio = ActividadesRepository(
+            sesionStore,
+            CacheActividades(contexto),
+            CacheCalificaciones(contexto),
+            AvisadorMovimientos(contexto)
+        )
         val actuales = runCatching { repositorio.cargarActividades() }
             .getOrElse { return Result.retry() }
-
-        if (ajustes.avisarNuevas && anteriores.isNotEmpty()) {
-            // La primera vez que se leen los cuestionarios por su API salen todos de golpe: no
-            // son nuevos, es que antes no se veían. Avisar de ellos sería avisar de todo el curso.
-            val nuevas = reciénPublicadas(anteriores, actuales).filterNot {
-                it.tipo == TipoActividad.CUESTIONARIO && instantaneaAnterior?.cuestionarios != true
-            }
-            Recordatorios.avisarDeNovedades(contexto, nuevas)
-        }
 
         if (ajustes.avisarEntregas) {
             // Lo que el alumno ha dado por entregado no se le recuerda.
@@ -64,28 +51,10 @@ class RecordatoriosWorker(
             avisarDeEntregasProximas(contexto, Clasificador.aplicarMarcas(actuales, marcadas), ajustes)
         }
 
-        if (ajustes.avisarNotas) {
-            // Que falle el libro de calificaciones no invalida el resto de la comprobación.
-            runCatching { repositorio.cargarCalificaciones() }.getOrNull()?.let { notasActuales ->
-                if (notasAnteriores != null) {
-                    Recordatorios.avisarDeNotas(
-                        contexto,
-                        ComparadorNotas.recienPublicadas(notasAnteriores, notasActuales)
-                    )
-                }
-            }
-        }
+        // Que falle el libro de calificaciones no invalida el resto de la comprobación.
+        if (ajustes.avisarNotas) runCatching { repositorio.cargarCalificaciones() }
 
         return Result.success()
-    }
-
-    /** Lo que no estaba en la carga anterior. Con la caché vacía no hay con qué comparar. */
-    private fun reciénPublicadas(
-        anteriores: List<Actividad>,
-        actuales: List<Actividad>
-    ): List<Actividad> {
-        val conocidas = anteriores.mapTo(mutableSetOf()) { "${it.tipo.name}-${it.id}" }
-        return actuales.filterNot { "${it.tipo.name}-${it.id}" in conocidas }
     }
 
     private fun avisarDeEntregasProximas(
@@ -121,8 +90,9 @@ class RecordatoriosWorker(
             reprogramar: Boolean = false
         ) {
             GruposWorker.programar(contexto, ajustes, reprogramar)
-            if (!ajustes.avisarEntregas && !ajustes.avisarNuevas && !ajustes.avisarNotas) {
-                cancelar(contexto)
+            NotasWorker.programar(contexto, ajustes, reprogramar)
+            if (!ajustes.algunoDeMoodle) {
+                WorkManager.getInstance(contexto).cancelUniqueWork(TRABAJO)
                 return
             }
 
@@ -153,8 +123,10 @@ class RecordatoriosWorker(
             )
         }
 
+        /** Las comprobaciones con la cuenta de Moodle: la completa y la rápida de notas. */
         fun cancelar(contexto: Context) {
             WorkManager.getInstance(contexto).cancelUniqueWork(TRABAJO)
+            NotasWorker.cancelar(contexto)
         }
     }
 }

@@ -21,10 +21,12 @@ import com.asir.moodleactividades.data.net.UrlsMoodle
 import com.asir.moodleactividades.data.net.decodificar
 import com.asir.moodleactividades.data.net.limpiarHtml
 import com.asir.moodleactividades.data.net.notaVisible
+import com.asir.moodleactividades.data.net.parrafos
 import com.asir.moodleactividades.domain.Actividad
 import com.asir.moodleactividades.domain.Adjunto
 import com.asir.moodleactividades.domain.Calificacion
 import com.asir.moodleactividades.domain.Clasificador
+import com.asir.moodleactividades.domain.DetectorMovimientos
 import com.asir.moodleactividades.domain.DiagnosticoCuestionarios
 import com.asir.moodleactividades.domain.EstadoActividad
 import com.asir.moodleactividades.domain.EntradaLibro
@@ -49,7 +51,9 @@ import java.util.Locale
 class ActividadesRepository(
     private val sesionStore: SesionStore,
     private val cache: CacheActividades,
-    private val cacheNotas: CacheCalificaciones
+    private val cacheNotas: CacheCalificaciones,
+    /** Quien apunta y avisa de lo que cambia; null en lo que no lo necesita. */
+    private val oyente: OyenteMovimientos? = null
 ) {
 
     fun sesionGuardada(): Sesion? = sesionStore.leer()
@@ -191,6 +195,12 @@ class ActividadesRepository(
             .distinct()
             .ifEmpty { anterior?.asignaturas.orEmpty() }
 
+        // Lo que ha cambiado se mira antes de sobrescribir la copia: comparar después ya no
+        // encontraría nada. Que falle no puede impedir guardar la carga.
+        oyente?.let { avisar ->
+            val nueva = Instantanea(actividades, ahora, asignaturas, cuestionarios = cuestionarios != null)
+            withContext(Dispatchers.IO) { runCatching { avisar.actividades(anterior, nueva) } }
+        }
         cache.guardar(actividades, ahora, asignaturas, cuestionarios = cuestionarios != null)
         return actividades
     }
@@ -236,7 +246,9 @@ class ActividadesRepository(
                         null
                     }
                     val limite = cuestionario.timeclose.takeIf { it > 0 }
-                    val nota = if (resumen != null) resumen.nota else previa?.nota
+                    // Si no se pudo leer la nota, lo último que se supo: perderla por un fallo
+                    // pasajero hacía que al recuperarla pareciera nueva.
+                    val nota = if (resumen != null && resumen.notaLeida) resumen.nota else previa?.nota
 
                     Actividad(
                         id = cuestionario.id,
@@ -267,7 +279,8 @@ class ActividadesRepository(
         }
     }.getOrNull()
 
-    private data class ResumenCuestionario(val estados: List<String>, val nota: String?)
+    /** [notaLeida] es false si Moodle no contestó a la pregunta por la nota. */
+    private data class ResumenCuestionario(val estados: List<String>, val nota: String?, val notaLeida: Boolean)
 
     /** null si no hubo respuesta: entonces se conserva lo que se sabía. */
     private suspend fun consultarCuestionario(cliente: MoodleClient, idCuestionario: Long): ResumenCuestionario? =
@@ -289,11 +302,11 @@ class ActividadesRepository(
                         )
                     )
                     mejor.grade?.takeIf { mejor.hasgrade }?.let { formatearNota(it.toString()) }
-                }.getOrNull()
+                }
             } else {
-                null
+                Result.success(null)
             }
-            ResumenCuestionario(estados, nota)
+            ResumenCuestionario(estados, nota.getOrNull(), notaLeida = nota.isSuccess)
         }.getOrNull()
 
     private suspend fun cargarTareas(
@@ -409,7 +422,15 @@ class ActividadesRepository(
      */
     suspend fun cargarCalificaciones(): List<NotasDeCurso> {
         val cursos = consultarCalificaciones()
-        if (cursos.isNotEmpty()) cacheNotas.guardar(cursos)
+        if (cursos.isEmpty()) return cursos
+
+        val anterior = cacheNotas.leer()
+        val momento = System.currentTimeMillis() / 1000
+        // Como con las actividades: lo nuevo se mira antes de sobrescribir la copia.
+        oyente?.let { avisar ->
+            withContext(Dispatchers.IO) { runCatching { avisar.notas(anterior, cursos, momento) } }
+        }
+        cacheNotas.guardar(DetectorMovimientos.copiaAGuardar(anterior?.cursos, cursos), momento)
         return cursos
     }
 
@@ -443,15 +464,18 @@ class ActividadesRepository(
 
         // El filtro decide si el libro de calificaciones ha respondido; las asignaturas sin
         // nada se añaden después, para que una recién creada no desaparezca de la lista.
-        val obtenidos = resultados.mapNotNull { it.getOrNull() }
-            .filter { it.calificaciones.isNotEmpty() || it.total != null }
+        val leidos = resultados.mapNotNull { it.getOrNull() }
+        val obtenidos = leidos.filter { it.calificaciones.isNotEmpty() || it.total != null }
 
         if (obtenidos.isNotEmpty()) {
             val conNotas = obtenidos.mapTo(mutableSetOf()) { it.curso }
+            // Una asignatura cuyo libro respondió vacío lo sigue diciendo: su primera nota
+            // será nueva de verdad.
+            val leidasVacias = leidos.filter { it.curso !in conNotas }.associateBy { it.curso }
             val vacias = cursos
                 .map { it.fullname.ifBlank { it.shortname } }
                 .filter { it.isNotBlank() && it !in conNotas }
-                .map { NotasDeCurso(curso = it, total = null, calificaciones = emptyList()) }
+                .map { leidasVacias[it] ?: NotasDeCurso(curso = it, total = null, calificaciones = emptyList()) }
 
             // Las notas que el libro no enseña (ocultas o aún sin publicar) pero que la app
             // conoce por la propia tarea o cuestionario: salen, marcadas como ocultas.
@@ -640,7 +664,13 @@ class ActividadesRepository(
             .firstOrNull { it.itemtype == "course" && notaVisible(it.gradeformatted).esNotaReal() }
             ?.aCalificacion(nombreCurso, cliente.urlSitio)
 
-        return NotasDeCurso(curso = nombreCurso, total = total, calificaciones = calificaciones)
+        // Un libro que responde trae al menos el total del curso: uno vacío no ha dicho nada.
+        return NotasDeCurso(
+            curso = nombreCurso,
+            total = total,
+            calificaciones = calificaciones,
+            delLibro = items.isNotEmpty()
+        )
     }
 
     private fun ItemNotaDto.aCalificacion(nombreCurso: String, urlSitio: String) = Calificacion(
@@ -654,7 +684,8 @@ class ActividadesRepository(
         fecha = (gradedategraded ?: gradedatesubmitted)?.takeIf { it > 0 },
         url = cmid?.takeIf { it > 0 && !itemmodule.isNullOrBlank() }
             ?.let { "${urlSitio}mod/$itemmodule/view.php?id=$it" },
-        oculta = gradeishidden || gradehiddenbydate
+        oculta = gradeishidden || gradehiddenbydate,
+        comentario = parrafos(feedback)
     )
 
     /**

@@ -14,12 +14,15 @@ import com.asir.moodleactividades.domain.HorariosBus
 import com.asir.moodleactividades.domain.LineaBus
 import com.asir.moodleactividades.domain.Mensaje
 import com.asir.moodleactividades.domain.Miembro
+import com.asir.moodleactividades.domain.Movimiento
 import com.asir.moodleactividades.domain.NotasDeCurso
 import com.asir.moodleactividades.domain.ResumenFaltas
 import com.asir.moodleactividades.domain.TipoActividad
+import com.asir.moodleactividades.domain.TipoMovimiento
 import com.asir.moodleactividades.domain.TrabajoNetacad
 import com.asir.moodleactividades.ui.actividades.ActividadesUiState
 import com.asir.moodleactividades.ui.avisos.AvisosUiState
+import com.asir.moodleactividades.ui.avisos.VistaAvisos
 import com.asir.moodleactividades.ui.bus.BusUiState
 import com.asir.moodleactividades.ui.bus.LineaConSalida
 import com.asir.moodleactividades.ui.faltas.FaltasUiState
@@ -114,7 +117,8 @@ object Muestras {
                 nota(redes, "Práctica 1: subnetting VLSM", "8,50", dias = 30),
                 nota(redes, "Práctica 2: STP y EtherChannel", "6,75", dias = 18),
                 nota(redes, "Cuestionario OSPF", "4,20", TipoActividad.CUESTIONARIO, dias = 6),
-                nota(redes, "Repaso de ACL", "1,80", TipoActividad.CUESTIONARIO, maxima = 2.0, dias = 3),
+                nota(redes, "Repaso de ACL", "1,80", TipoActividad.CUESTIONARIO, maxima = 2.0, dias = 3)
+                    .copy(comentario = "Bien planteadas las ACL extendidas.\nRevisa el orden de las reglas: la última nunca llega a aplicarse."),
                 // Oculta en Moodle: una que la app conoce (en morado con su nota) y otra que no.
                 nota(redes, "Examen práctico de switching", "6,40", dias = 1).copy(oculta = true),
                 nota(redes, "Práctica 4: DHCP y NAT", "", dias = 1).copy(oculta = true),
@@ -140,6 +144,8 @@ object Muestras {
     )
 
     val avisos = AvisosUiState(
+        vista = VistaAvisos.AVISOS,
+        movimientosSinLeer = 3,
         avisos = listOf(
             Aviso(ahora - 20 * 60, TipoAviso.NOTA, "Nueva nota: Cuestionario OSPF",
                 "Planificación y Administración de Redes · 4,20", "https://moodle.ejemplo.es", id = "1"),
@@ -151,6 +157,48 @@ object Muestras {
                 "Administración de Sistemas Operativos · entrega en 20 días", "https://moodle.ejemplo.es", id = "4"),
             Aviso(ahora - 12 * DIA, TipoAviso.NOTA, "Nueva nota: Práctica 1",
                 "Planificación y Administración de Redes · 8,50", id = "5")
+        )
+    )
+
+    val movimientos = AvisosUiState(
+        sinLeer = 1,
+        nuevosDesde = ahora - HORA,
+        movimientos = listOf(
+            Movimiento(
+                momento = ahora - 15 * 60, tipo = TipoMovimiento.NOTA_NUEVA, curso = redes,
+                nombre = "Cuestionario OSPF", tipoActividad = TipoActividad.CUESTIONARIO,
+                notaDespues = "8,50", notaMaxima = 10.0, aprobada = true,
+                comentario = "Muy bien las áreas; repasa el coste de los enlaces.",
+                totalAntes = "6,20", totalDespues = "6,80", claveNota = "$redes|Cuestionario OSPF", id = "m1"
+            ),
+            Movimiento(
+                momento = ahora - 3 * HORA, tipo = TipoMovimiento.PLAZO_CAMBIADO, curso = sistemas,
+                nombre = "Script de copias en Bash", tipoActividad = TipoActividad.TAREA,
+                fechaAntes = ahora + 2 * DIA, fechaDespues = ahora + 5 * DIA, claveActividad = "TAREA-12", id = "m2"
+            ),
+            Movimiento(
+                momento = ahora - DIA, tipo = TipoMovimiento.NOTA_CAMBIADA, curso = bases,
+                nombre = "Examen de SQL: subconsultas", tipoActividad = TipoActividad.TAREA,
+                notaAntes = "4,50", notaDespues = "5,25", notaMaxima = 10.0, aprobada = true,
+                claveNota = "$bases|Examen de SQL: subconsultas", id = "m3"
+            ),
+            Movimiento(
+                momento = ahora - DIA - 2 * HORA, tipo = TipoMovimiento.ACTIVIDAD_NUEVA,
+                curso = "Implantación de Sistemas Operativos", nombre = "Práctica 4: Active Directory",
+                tipoActividad = TipoActividad.TAREA, fechaDespues = ahora + 10 * DIA,
+                claveActividad = "TAREA-40", url = "https://moodle.ejemplo.es", id = "m4"
+            ),
+            Movimiento(
+                momento = ahora - 3 * DIA, tipo = TipoMovimiento.NOTA_NUEVA, curso = bases,
+                nombre = "Práctica 2: GROUP BY", tipoActividad = TipoActividad.TAREA,
+                notaDespues = "3,75", notaMaxima = 10.0, oculta = true, aprobada = false,
+                claveNota = "$bases|Práctica 2: GROUP BY", id = "m5"
+            ),
+            Movimiento(
+                momento = ahora - 4 * DIA, tipo = TipoMovimiento.ENTREGA_REGISTRADA, curso = redes,
+                nombre = "Práctica 3: VLAN", tipoActividad = TipoActividad.TAREA,
+                claveActividad = "TAREA-7", id = "m6"
+            )
         )
     )
 

@@ -17,11 +17,19 @@ internal fun agruparPorDia(
     avisos: List<Aviso>,
     ahora: Long,
     zona: ZoneId = ZoneId.systemDefault()
-): List<Pair<DiaAviso, List<Aviso>>> {
+): List<Pair<DiaAviso, List<Aviso>>> = agruparPorDia(avisos, ahora, zona) { it.momento }
+
+/** Lo mismo para cualquier lista con fecha: los movimientos se reparten igual. */
+internal fun <T> agruparPorDia(
+    elementos: List<T>,
+    ahora: Long,
+    zona: ZoneId = ZoneId.systemDefault(),
+    momento: (T) -> Long
+): List<Pair<DiaAviso, List<T>>> {
     val hoy = Instant.ofEpochSecond(ahora).atZone(zona).toLocalDate()
-    return avisos
-        .groupBy { aviso ->
-            val dia = Instant.ofEpochSecond(aviso.momento).atZone(zona).toLocalDate()
+    return elementos
+        .groupBy { elemento ->
+            val dia = Instant.ofEpochSecond(momento(elemento)).atZone(zona).toLocalDate()
             when (ChronoUnit.DAYS.between(dia, hoy)) {
                 in Long.MIN_VALUE..0L -> DiaAviso.HOY
                 1L -> DiaAviso.AYER

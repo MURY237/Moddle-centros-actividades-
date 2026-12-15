@@ -35,4 +35,21 @@ class TextoMoodleTest {
     fun `colapsa los espacios que deja la limpieza`() {
         assertEquals("Bien hecho", limpiarHtml("<b>Bien</b>&nbsp;&nbsp;<i>hecho</i>"))
     }
+
+    @Test
+    fun `el comentario de una corrección conserva sus párrafos`() {
+        assertEquals(
+            "Buen trabajo.\nRevisa el apartado 3 & la memoria.",
+            parrafos("<p>Buen <b>trabajo</b>.</p><p>Revisa el apartado 3 &amp; la memoria.</p>")
+        )
+        assertEquals("Una\nDos", parrafos("Una<br/>Dos<br>"))
+        assertEquals("Una frase partida", parrafos("<p>Una frase\npartida</p>"))
+    }
+
+    @Test
+    fun `un comentario vacío o muy largo se queda en lo justo`() {
+        assertEquals("", parrafos(null))
+        assertEquals("", parrafos("<p>&nbsp;</p>"))
+        assertEquals("abcd…", parrafos("abcdefghij", maximo = 5))
+    }
 }

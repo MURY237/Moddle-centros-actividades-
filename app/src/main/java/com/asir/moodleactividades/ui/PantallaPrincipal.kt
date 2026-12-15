@@ -45,7 +45,10 @@ import com.asir.moodleactividades.ui.grupos.GruposScreen
 import com.asir.moodleactividades.ui.grupos.GruposViewModel
 import com.asir.moodleactividades.ui.horario.HorarioScreen
 import com.asir.moodleactividades.ui.horario.HorarioViewModel
+import com.asir.moodleactividades.domain.Movimiento
+import com.asir.moodleactividades.domain.TipoMovimiento
 import com.asir.moodleactividades.ui.navegacion.BarraNavegacion
+import com.asir.moodleactividades.ui.navegacion.Destino
 import com.asir.moodleactividades.ui.navegacion.Seccion
 import com.asir.moodleactividades.ui.netacad.NetacadScreen
 import com.asir.moodleactividades.ui.netacad.NetacadViewModel
@@ -64,8 +67,8 @@ fun PantallaPrincipal(
     generacion: Int,
     alCerrarSesion: () -> Unit,
     alCaducarSesion: () -> Unit,
-    seccionPedida: Seccion? = null,
-    alConsumirSeccion: () -> Unit = {}
+    destinoPedido: Destino? = null,
+    alConsumirDestino: () -> Unit = {}
 ) {
     val contexto = LocalContext.current
     // Guardable: al girar el móvil se seguía en la pantalla, pero se volvía a Tareas.
@@ -88,11 +91,23 @@ fun PantallaPrincipal(
     val estadoAsistencia by asistencia.estado.collectAsStateWithLifecycle()
     val estadoAvisos by avisos.estado.collectAsStateWithLifecycle()
 
-    // Tocar una notificación lleva a su sección, también con la app ya abierta.
-    LaunchedEffect(seccionPedida) {
-        seccionPedida?.let {
-            seccion = it
-            alConsumirSeccion()
+    // A una pestaña y, si se sabe, a la ficha de la nota o de la actividad.
+    val irA: (Destino) -> Unit = { destino ->
+        seccion = destino.seccion
+        destino.clave?.let { clave ->
+            when (destino.seccion) {
+                Seccion.NOTAS -> notas.abrirPorClave(clave)
+                Seccion.ACTIVIDADES -> actividades.abrirPorClave(clave)
+                else -> Unit
+            }
+        }
+    }
+
+    // Tocar una notificación lleva a lo que cuenta, también con la app ya abierta.
+    LaunchedEffect(destinoPedido) {
+        destinoPedido?.let {
+            irA(it)
+            alConsumirDestino()
         }
     }
 
@@ -100,7 +115,7 @@ fun PantallaPrincipal(
     BackHandler(enabled = seccion == Seccion.AJUSTES) { seccion = Seccion.AVISOS }
 
     LaunchedEffect(seccion) {
-        if (seccion == Seccion.AVISOS) avisos.marcarLeidos()
+        if (seccion == Seccion.AVISOS) avisos.marcarLeidos() else avisos.olvidarNuevos()
     }
 
     LaunchedEffect(estadoActividades.sesionCaducada) {
@@ -153,7 +168,7 @@ fun PantallaPrincipal(
         // La cabecera de cada pantalla pinta bajo la barra de estado y aplica su propio inset.
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            BarraNavegacion(actual = seccion, avisosSinLeer = estadoAvisos.sinLeer) { seccion = it }
+            BarraNavegacion(actual = seccion, avisosSinLeer = estadoAvisos.totalSinLeer) { seccion = it }
         }
     ) { relleno ->
         val modificador = Modifier.padding(relleno)
@@ -186,6 +201,7 @@ fun PantallaPrincipal(
             Seccion.AVISOS -> AvisosScreen(
                 viewModel = avisos,
                 alAbrirAjustes = { seccion = Seccion.AJUSTES },
+                alAbrirMovimiento = { irA(destinoDe(it)) },
                 modifier = modificador
             )
 
@@ -214,6 +230,8 @@ fun PantallaPrincipal(
                 alCambiarFrecuencia = { ajustes.cambiarFrecuencia(it, contexto) },
                 alCambiarHora = { ajustes.cambiarHora(it, contexto) },
                 alCambiarGrupos = { ajustes.cambiarAvisoGrupos(it, contexto) },
+                alCambiarCambios = { ajustes.cambiarAvisoCambios(it, contexto) },
+                alCambiarMinutosNotas = { ajustes.cambiarMinutosNotas(it, contexto) },
                 asistencia = estadoAsistencia,
                 alComprobarAsistencia = asistencia::comprobar,
                 alVerFaltasSeneca = { seccion = Seccion.FALTAS },
@@ -221,4 +239,11 @@ fun PantallaPrincipal(
             )
         }
     }
+}
+
+/** Una nota lleva a Notas; lo demás, a Tareas, y a su ficha si sigue existiendo. */
+private fun destinoDe(movimiento: Movimiento): Destino = when {
+    movimiento.enNotas -> Destino(Seccion.NOTAS, movimiento.claveDestino)
+    movimiento.tipo == TipoMovimiento.ACTIVIDAD_RETIRADA -> Destino(Seccion.AVISOS)
+    else -> Destino(Seccion.ACTIVIDADES, movimiento.claveDestino)
 }
