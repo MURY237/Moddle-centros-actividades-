@@ -93,7 +93,9 @@ data class Calificacion(
      * en el libro de calificaciones. Puede tener nota igualmente, si la app la conoce por la
      * propia actividad.
      */
-    val oculta: Boolean = false
+    val oculta: Boolean = false,
+    /** Lo que ha escrito el profesor al corregir, en texto plano; vacío si no hay nada. */
+    val comentario: String = ""
 ) {
     val calificada: Boolean get() = nota.isNotBlank()
 
@@ -105,7 +107,13 @@ data class Calificacion(
 data class NotasDeCurso(
     val curso: String,
     val total: Calificacion?,
-    val calificaciones: List<Calificacion>
+    val calificaciones: List<Calificacion>,
+    /**
+     * La lista sale del libro de calificaciones de Moodle, que ha respondido en esta consulta.
+     * Si no, se ha deducido de las actividades, y lo que falte en ella no ha desaparecido de
+     * Moodle: comparar una con otra daría por nuevas o retiradas notas que siguen igual.
+     */
+    val delLibro: Boolean = false
 ) {
     val calificadas: Int get() = calificaciones.count { it.calificada }
 

@@ -49,10 +49,14 @@ Para generar un token manualmente en Moodle:
   instante, y si el centro no responde sale un aviso indicando de cuándo son los
   datos, en lugar de una pantalla vacía.
 - Avisa con notificaciones de las entregas próximas, de las actividades recién
-  publicadas y de las notas que acaba de subir el profesorado, con la antelación,
+  publicadas y de las notas que acaba de subir o corregir el profesorado (con la nota,
+  si aprueba, el comentario del profesor y el total del curso), con la antelación,
   la frecuencia y la hora que elija el usuario.
-- Guarda todos esos avisos en la pestaña «Avisos», para poder consultarlos aunque
-  se haya descartado la notificación del sistema.
+- Apunta en «Avisos › Movimientos» todo lo que cambia en Moodle de una consulta a otra:
+  notas nuevas, corregidas o publicadas, comentarios, actividades nuevas o retiradas,
+  plazos que se mueven y entregas.
+- Guarda los demás avisos en «Avisos › Avisos», para poder consultarlos aunque se haya
+  descartado la notificación del sistema.
 - Guarda el horario de clase en PDF o imagen y lo muestra con zoom, sin conexión.
 - Guarda los horarios del autobús y dice cuánto falta para el siguiente.
 - Abre la ficha de cada tarea con su enunciado y sus documentos adjuntos, que se
@@ -65,7 +69,7 @@ Para generar un token manualmente en Moodle:
 | `core_webservice_get_site_info` | Validar el token y leer el nombre del usuario |
 | `mod_assign_get_assignments` | Listar las tareas, su enunciado y sus adjuntos |
 | `mod_assign_get_submission_status` | Saber si cada tarea está entregada y calificada |
-| `gradereport_user_get_grade_items` | Leer la calificación de cada tarea |
+| `gradereport_user_get_grade_items` | Leer la calificación de cada tarea y el comentario del profesor |
 | `mod_quiz_get_quizzes_by_courses` | Listar los cuestionarios (exámenes tipo test), hechos o no |
 | `mod_quiz_get_user_attempts` | Saber si un cuestionario está hecho |
 | `mod_quiz_get_user_best_grade` | Leer la nota de un cuestionario |
@@ -110,15 +114,41 @@ guardada de las actividades queda la URL limpia, sin credencial alguna.
 
 ## Avisos
 
-Hay cuatro canales de notificación independientes, para poder silenciar uno sin perder
+Hay cinco canales de notificación independientes, para poder silenciar uno sin perder
 los otros. Todos llegan con la app cerrada:
 
 | Canal | Cuándo avisa | Cada cuánto se mira |
 |---|---|---|
+| Notas | Nota nueva, corregida o publicada (estaba oculta) y comentarios del profesor | Cada hora (30 min, 2 h o con las demás) |
 | Entregas próximas | La tarea sigue sin entregar y su plazo entra en la antelación elegida | De 1 vez al día a cada hora |
-| Actividades nuevas | Aparece una actividad que no estaba en la comprobación anterior | Igual |
-| Notas publicadas | Una actividad ya conocida pasa a tener nota, o esa nota cambia | Igual |
+| Actividades nuevas | Aparece una tarea, cuestionario o foro que no estaba | Igual |
+| Otros movimientos de Moodle | Cambia un plazo, una entrega vuelve a estar pendiente o se retira una actividad | Igual |
 | Grupos: chat y exámenes | Alguien escribe en el chat o apunta un examen en uno de tus grupos | Cada 15 minutos |
+
+Las notas se miran aparte con una consulta ligera (solo el libro de calificaciones, una
+petición por asignatura), por eso pueden ir cada hora sin gastar batería. Cada aviso de
+nota dice la nota sobre cuánto es («Nota nueva: 8,50 / 10»), si aprueba, el comentario del
+profesor y cómo queda el total del curso, suena y asoma por arriba, y al tocarlo abre la
+ficha de esa nota. Si llegan varias a la vez van juntas y suenan una sola vez.
+
+### Movimientos
+
+Cada vez que la app consulta Moodle, al refrescar en pantalla o en segundo plano, compara
+con la consulta anterior y apunta lo que ha cambiado en «Avisos › Movimientos», con
+filtros por notas, actividades, plazos y entregas. Tocar un movimiento abre su ficha.
+
+| Movimiento | Avisa |
+|---|---|
+| Nota nueva, cambiada o publicada; comentario nuevo del profesor | Sí (canal Notas) |
+| Actividad nueva (varias de una asignatura, en un solo aviso) | Sí (canal Actividades nuevas) |
+| Plazo ampliado o adelantado, entrega que vuelve a estar pendiente, actividad retirada, nota retirada | Sí (canal Otros movimientos) |
+| Entrega registrada o intento terminado, nota ocultada, total del curso que cambia solo | No, solo se apunta |
+
+La comparación se hace antes de guardar la carga nueva: hasta la 2.10, si el alumno abría
+la app y refrescaba antes que la comprobación de fondo, la novedad se perdía y no avisaba.
+Para no avisar en falso, en la primera carga no hay movimientos, una asignatura cuyo libro
+de calificaciones no ha respondido no se compara (se conserva su última versión leída) y
+los cuestionarios solo se comparan si las dos cargas los leyeron por la misma vía.
 
 Si el servidor de grupos tiene montados los avisos de Firebase (abajo), los mensajes y
 exámenes llegan **al momento**. Si no, se miran cada 15 minutos, que es lo más frecuente que
@@ -548,7 +578,7 @@ app/src/main/java/com/asir/moodleactividades/
 ├── MainActivity.kt                    Arranque, enlace de iDEA y acceso o app
 ├── data/          Moodle (net/), Séneca (seneca/), NetAcad (netacad/), grupos (grupos/),
 │                  almacenes locales y preferencias cifradas
-├── domain/        Lógica pura: clasificar, agrupar, comparar notas, horarios… (con tests)
+├── domain/        Lógica pura: clasificar, agrupar, detectar movimientos, horarios… (con tests)
 ├── notificaciones/ Trabajo periódico y notificaciones
 └── ui/
     ├── PantallaPrincipal.kt  Barra inferior y sección elegida

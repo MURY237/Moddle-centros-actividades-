@@ -71,6 +71,9 @@ class ActividadesViewModel(
     private val _estado = MutableStateFlow(ActividadesUiState(marcadas = entregasManuales.leer()))
     val estado: StateFlow<ActividadesUiState> = _estado.asStateFlow()
 
+    /** La ficha que pidió una notificación antes de que hubiera actividades con las que abrirla. */
+    private var clavePendiente: String? = null
+
     init {
         repositorio.sesionGuardada()?.let { sesion ->
             _estado.update {
@@ -121,6 +124,22 @@ class ActividadesViewModel(
     }
 
     fun cerrarDetalle() = _estado.update { it.copy(detalle = null) }
+
+    /**
+     * Abre la ficha de una actividad por su clave: lo que piden una notificación o un
+     * movimiento. Si las actividades aún no han llegado, se abre en cuanto lleguen.
+     */
+    fun abrirPorClave(clave: String) {
+        val actividad = _estado.value.todas.firstOrNull { it.clave == clave }
+        clavePendiente = if (actividad == null) clave else null
+        actividad?.let(::abrirDetalle)
+    }
+
+    private fun abrirPendiente() {
+        val clave = clavePendiente ?: return
+        clavePendiente = null
+        _estado.value.todas.firstOrNull { it.clave == clave }?.let(::abrirDetalle)
+    }
 
     /** Dar por entregada una actividad sin nada que subir, o quitarle esa marca. */
     fun marcarEntregada(actividad: Actividad, entregada: Boolean) {
@@ -190,6 +209,7 @@ class ActividadesViewModel(
                             )
                         )
                     }
+                    abrirPendiente()
                 },
                 onFailure = { fallo ->
                     val caducada = fallo is MoodleException && fallo.esTokenInvalido

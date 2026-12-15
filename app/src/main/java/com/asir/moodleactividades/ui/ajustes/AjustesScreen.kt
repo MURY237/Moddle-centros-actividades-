@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BatteryAlert
 import androidx.compose.material.icons.filled.BatteryFull
+import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Grade
 import androidx.compose.material.icons.filled.NewReleases
@@ -61,7 +62,9 @@ fun AjustesAvisosSeccion(
     alCambiarFrecuencia: (Int) -> Unit,
     alCambiarHora: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    alCambiarGrupos: (Boolean) -> Unit = {}
+    alCambiarGrupos: (Boolean) -> Unit = {},
+    alCambiarCambios: (Boolean) -> Unit = {},
+    alCambiarMinutosNotas: (Int) -> Unit = {}
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         TituloSeccion("Notificaciones")
@@ -107,8 +110,27 @@ fun AjustesAvisosSeccion(
             }
             DivisorFila()
             FilaInterruptor(
+                titulo = "Notas",
+                detalle = "Notas nuevas, corregidas o publicadas y comentarios del profesor, con " +
+                    "la nota, si apruebas y el total del curso. Tocar el aviso abre la nota.",
+                icono = Icons.Default.Grade,
+                tono = Tono.EXITO,
+                activo = ajustes.avisarNotas,
+                alCambiar = alCambiarNotas
+            )
+            if (ajustes.avisarNotas) {
+                FilaOpciones(
+                    titulo = "Mirar las notas",
+                    opciones = AjustesAvisos.MINUTOS_NOTAS,
+                    seleccionada = ajustes.minutosNotas,
+                    etiqueta = { AjustesAvisos.etiquetaMinutosNotas(it) },
+                    alElegir = alCambiarMinutosNotas
+                )
+            }
+            DivisorFila()
+            FilaInterruptor(
                 titulo = "Actividades nuevas",
-                detalle = "Cuando un profesor publica una tarea o un examen.",
+                detalle = "Cuando un profesor publica una tarea, un examen o un foro.",
                 icono = Icons.Default.NewReleases,
                 tono = Tono.INFO,
                 activo = ajustes.avisarNuevas,
@@ -116,12 +138,13 @@ fun AjustesAvisosSeccion(
             )
             DivisorFila()
             FilaInterruptor(
-                titulo = "Notas publicadas",
-                detalle = "En cuanto un profesor califica una tarea o un examen.",
-                icono = Icons.Default.Grade,
-                tono = Tono.EXITO,
-                activo = ajustes.avisarNotas,
-                alCambiar = alCambiarNotas
+                titulo = "Otros movimientos",
+                detalle = "Plazos que cambian, entregas que vuelven a estar pendientes y " +
+                    "actividades retiradas. Todo queda apuntado en Avisos › Movimientos.",
+                icono = Icons.Default.Event,
+                tono = Tono.AVISO,
+                activo = ajustes.avisarCambios,
+                alCambiar = alCambiarCambios
             )
             DivisorFila()
             FilaInterruptor(
@@ -163,8 +186,9 @@ fun AjustesAvisosSeccion(
         }
 
         Text(
-            text = "Los avisos llegan con la app cerrada. Android decide el momento exacto para " +
-                "ahorrar batería, así que pueden retrasarse unos minutos.",
+            text = "Los avisos llegan con la app cerrada. Las notas se miran aparte, con una " +
+                "consulta ligera; lo demás, en estas comprobaciones. Android decide el momento " +
+                "exacto para ahorrar batería, así que pueden retrasarse unos minutos.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = Espacio.xs, vertical = Espacio.s)

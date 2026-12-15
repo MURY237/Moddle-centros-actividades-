@@ -43,6 +43,12 @@ enum class Seccion(val etiqueta: String, val icono: ImageVector?, val padre: Sec
     }
 }
 
+/**
+ * Adónde lleva tocar una notificación o un movimiento: una pestaña y, si se sabe, la ficha
+ * que abrir en ella (la clave de una nota o de una actividad).
+ */
+data class Destino(val seccion: Seccion, val clave: String? = null)
+
 @Composable
 fun BarraNavegacion(actual: Seccion, avisosSinLeer: Int, alElegir: (Seccion) -> Unit) {
     NavigationBar {

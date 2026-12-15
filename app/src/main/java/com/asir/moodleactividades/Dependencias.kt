@@ -20,6 +20,7 @@ import com.asir.moodleactividades.data.DescargaAdjuntos
 import com.asir.moodleactividades.data.EntregasManuales
 import com.asir.moodleactividades.data.HistorialAvisos
 import com.asir.moodleactividades.data.PreferenciasAvisos
+import com.asir.moodleactividades.data.RegistroMovimientos
 import com.asir.moodleactividades.data.SesionNetacad
 import com.asir.moodleactividades.data.SesionSeneca
 import com.asir.moodleactividades.data.SesionStore
@@ -28,6 +29,7 @@ import com.asir.moodleactividades.data.grupos.ConfigSupabase
 import com.asir.moodleactividades.data.grupos.GuardaSesionPrefs
 import com.asir.moodleactividades.data.grupos.RepositorioGrupos
 import com.asir.moodleactividades.data.grupos.VistosGrupos
+import com.asir.moodleactividades.notificaciones.AvisadorMovimientos
 import com.asir.moodleactividades.notificaciones.AvisosEnviados
 import com.asir.moodleactividades.notificaciones.Empuje
 import com.asir.moodleactividades.notificaciones.RecordatoriosWorker
@@ -62,11 +64,18 @@ class Dependencias(contexto: Context) {
 
     private val app = contexto.applicationContext
 
+    /** Cada carga apunta y avisa de lo que ha cambiado, también la que se hace en pantalla. */
     val repositorio by lazy {
-        ActividadesRepository(SesionStore(app), CacheActividades(app), CacheCalificaciones(app))
+        ActividadesRepository(
+            SesionStore(app),
+            CacheActividades(app),
+            CacheCalificaciones(app),
+            AvisadorMovimientos(app)
+        )
     }
     val conectividad by lazy { Conectividad(app) }
     val historial by lazy { HistorialAvisos(app) }
+    val movimientos by lazy { RegistroMovimientos(app) }
     val sesionSeneca by lazy { SesionSeneca(app) }
     val sesionNetacad by lazy { SesionNetacad(app) }
 
@@ -93,7 +102,7 @@ class Dependencias(contexto: Context) {
     )
     fun notas() = NotasViewModel(repositorio, conectividad, AjustesNotas(app))
     fun asistencia() = AsistenciaViewModel(repositorio)
-    fun avisos() = AvisosViewModel(historial)
+    fun avisos() = AvisosViewModel(historial, movimientos)
     fun ajustes() = AjustesViewModel(PreferenciasAvisos(app))
     fun faltas() = FaltasViewModel(
         AlmacenFaltas(app),
@@ -122,8 +131,8 @@ class Dependencias(contexto: Context) {
     /**
      * El alumno cierra sesión: se borra todo lo de su cuenta de Moodle —token, copias,
      * adjuntos, lo que haya corregido de sus notas o marcado como entregado— y también el
-     * historial de avisos y las notificaciones que haya en la barra, que hablan de sus notas
-     * y entregas. Antes quien entrase después las veía.
+     * historial de avisos, los movimientos y las notificaciones que haya en la barra, que
+     * hablan de sus notas y entregas. Antes quien entrase después las veía.
      *
      * Séneca, NetAcad y los grupos son cuentas aparte y se desconectan desde su pantalla.
      */
@@ -134,6 +143,7 @@ class Dependencias(contexto: Context) {
         AjustesNotas(app).borrar()
         EntregasManuales(app).borrar()
         historial.borrar()
+        movimientos.borrar()
         AvisosEnviados(app).borrarTodo()
         runCatching { NotificationManagerCompat.from(app).cancelAll() }
     }

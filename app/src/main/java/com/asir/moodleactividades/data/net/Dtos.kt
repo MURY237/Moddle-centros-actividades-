@@ -135,7 +135,9 @@ data class ItemNotaDto(
     /** El profesor la tiene oculta: al alumno se le enseña «-» en vez de la nota. */
     val gradeishidden: Boolean = false,
     /** Oculta hasta una fecha: en su lugar se enseña cuándo se entregó. */
-    val gradehiddenbydate: Boolean = false
+    val gradehiddenbydate: Boolean = false,
+    /** Lo que ha escrito el profesor al corregir, en HTML. Solo viene si el centro lo enseña. */
+    val feedback: String? = null
 )
 
 @Serializable

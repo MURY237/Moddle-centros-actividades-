@@ -26,6 +26,12 @@ class AjustesViewModel(private val preferencias: PreferenciasAvisos) : ViewModel
     fun cambiarAvisoGrupos(activo: Boolean, contexto: Context) =
         aplicar(_estado.value.copy(avisarGrupos = activo), contexto)
 
+    fun cambiarAvisoCambios(activo: Boolean, contexto: Context) =
+        aplicar(_estado.value.copy(avisarCambios = activo), contexto)
+
+    fun cambiarMinutosNotas(minutos: Int, contexto: Context) =
+        aplicar(_estado.value.copy(minutosNotas = minutos), contexto)
+
     fun cambiarAntelacion(horas: Int, contexto: Context) =
         aplicar(_estado.value.copy(antelacionHoras = horas), contexto)
 

@@ -61,6 +61,9 @@ class NotasViewModel(
 
     private var ultimaCarga = 0L
 
+    /** La ficha que pidió una notificación antes de que hubiera notas con las que abrirla. */
+    private var clavePendiente: String? = null
+
     init {
         _estado.update { it.copy(ajustes = almacenAjustes.leer()) }
         // Lo guardado se pinta al instante; si la consulta falla, al menos hay notas en
@@ -75,6 +78,7 @@ class NotasViewModel(
         viewModelScope.launch {
             repositorio.actividadesGuardadas.collect {
                 _estado.update { aplicarFiltro(it.copy(todos = repositorio.completarConActividades(it.todos))) }
+                abrirPendiente()
             }
         }
     }
@@ -98,6 +102,29 @@ class NotasViewModel(
         _estado.update { aplicarFiltro(it.copy(asignatura = asignatura)) }
 
     fun abrirDetalle(calificacion: Calificacion) = _estado.update { it.copy(detalle = calificacion) }
+
+    /**
+     * Abre la ficha de una nota por su clave: lo que piden una notificación o un movimiento.
+     * Si las notas aún no han llegado, se abre en cuanto lleguen.
+     */
+    fun abrirPorClave(clave: String) {
+        val calificacion = buscar(clave)
+        clavePendiente = if (calificacion == null) clave else null
+        calificacion?.let(::abrirDetalle)
+    }
+
+    private fun abrirPendiente() {
+        val clave = clavePendiente ?: return
+        buscar(clave)?.let {
+            clavePendiente = null
+            abrirDetalle(it)
+        }
+    }
+
+    private fun buscar(clave: String): Calificacion? =
+        _estado.value.todos.firstNotNullOfOrNull { curso ->
+            curso.calificaciones.firstOrNull { it.clave == clave } ?: curso.total?.takeIf { it.clave == clave }
+        }
 
     fun cerrarDetalle() = _estado.update { it.copy(detalle = null) }
 
@@ -144,8 +171,23 @@ class NotasViewModel(
                 onSuccess = { lista ->
                     ultimaCarga = System.currentTimeMillis() / 1000
                     _estado.update {
-                        aplicarFiltro(it.copy(cargando = false, todos = lista, error = null))
+                        aplicarFiltro(
+                            it.copy(
+                                cargando = false,
+                                todos = lista,
+                                error = null,
+                                // La ficha abierta, con lo que acaba de llegar.
+                                detalle = it.detalle?.let { abierta ->
+                                    lista.firstNotNullOfOrNull { curso ->
+                                        curso.calificaciones.firstOrNull { c -> c.clave == abierta.clave }
+                                    } ?: abierta
+                                }
+                            )
+                        )
                     }
+                    // Lo que no está ni con las notas recién traídas ya no se va a abrir.
+                    abrirPendiente()
+                    clavePendiente = null
                 },
                 onFailure = { fallo ->
                     _estado.update { it.copy(cargando = false, error = mensajeDeError(fallo)) }

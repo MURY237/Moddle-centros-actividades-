@@ -10,8 +10,18 @@ data class AjustesAvisos(
     val avisarNuevas: Boolean = true,
     val avisarNotas: Boolean = true,
     /** Mensajes y exámenes nuevos de los grupos, con la app cerrada. */
-    val avisarGrupos: Boolean = true
+    val avisarGrupos: Boolean = true,
+    /** Plazos que se mueven, entregas que vuelven a estar pendientes, actividades retiradas. */
+    val avisarCambios: Boolean = true,
+    /**
+     * Cada cuánto se mira solo el libro de calificaciones, que es rápido, para avisar de una
+     * nota sin esperar a la comprobación completa. 0: solo con la completa.
+     */
+    val minutosNotas: Int = 60
 ) {
+    /** Hay algo que comprobar en segundo plano con la cuenta de Moodle. */
+    val algunoDeMoodle: Boolean get() = avisarEntregas || avisarNuevas || avisarNotas || avisarCambios
+
     val horasEntreComprobaciones: Long
         get() = (24L / comprobacionesDiarias.coerceIn(1, 24)).coerceAtLeast(1L)
 
@@ -20,6 +30,14 @@ data class AjustesAvisos(
     companion object {
         val ANTELACIONES = listOf(6, 12, 24, 48, 72, 168)
         val FRECUENCIAS = listOf(1, 2, 4, 6, 12, 24)
+        val MINUTOS_NOTAS = listOf(30, 60, 120, 0)
+
+        fun etiquetaMinutosNotas(minutos: Int): String = when {
+            minutos <= 0 -> "Solo con las demás"
+            minutos < 60 -> "Cada $minutos min"
+            minutos == 60 -> "Cada hora"
+            else -> "Cada ${minutos / 60} horas"
+        }
 
         fun etiquetaAntelacion(horas: Int): String = when {
             horas < 24 -> "$horas horas antes"
@@ -53,7 +71,9 @@ class PreferenciasAvisos(contexto: Context) {
             horaPreferida = prefs.getInt(HORA, porDefecto.horaPreferida),
             avisarNuevas = prefs.getBoolean(NUEVAS, porDefecto.avisarNuevas),
             avisarNotas = prefs.getBoolean(NOTAS, porDefecto.avisarNotas),
-            avisarGrupos = prefs.getBoolean(GRUPOS, porDefecto.avisarGrupos)
+            avisarGrupos = prefs.getBoolean(GRUPOS, porDefecto.avisarGrupos),
+            avisarCambios = prefs.getBoolean(CAMBIOS, porDefecto.avisarCambios),
+            minutosNotas = prefs.getInt(MINUTOS_NOTAS, porDefecto.minutosNotas)
         )
     }
 
@@ -66,6 +86,8 @@ class PreferenciasAvisos(contexto: Context) {
             .putBoolean(NUEVAS, ajustes.avisarNuevas)
             .putBoolean(NOTAS, ajustes.avisarNotas)
             .putBoolean(GRUPOS, ajustes.avisarGrupos)
+            .putBoolean(CAMBIOS, ajustes.avisarCambios)
+            .putInt(MINUTOS_NOTAS, ajustes.minutosNotas)
             .apply()
     }
 
@@ -77,5 +99,7 @@ class PreferenciasAvisos(contexto: Context) {
         const val NUEVAS = "avisar_nuevas"
         const val NOTAS = "avisar_notas"
         const val GRUPOS = "avisar_grupos"
+        const val CAMBIOS = "avisar_cambios"
+        const val MINUTOS_NOTAS = "minutos_notas"
     }
 }

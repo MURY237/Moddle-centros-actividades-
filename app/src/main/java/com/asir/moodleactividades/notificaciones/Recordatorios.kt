@@ -13,22 +13,33 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.asir.moodleactividades.MainActivity
 import com.asir.moodleactividades.R
+import com.asir.moodleactividades.data.AjustesAvisos
 import com.asir.moodleactividades.data.Aviso
 import com.asir.moodleactividades.data.HistorialAvisos
 import com.asir.moodleactividades.data.TipoAviso
 import com.asir.moodleactividades.domain.Actividad
-import com.asir.moodleactividades.domain.Calificacion
+import com.asir.moodleactividades.domain.ClaseAviso
 import com.asir.moodleactividades.domain.Examen
 import com.asir.moodleactividades.domain.Grupo
+import com.asir.moodleactividades.domain.Movimiento
 import com.asir.moodleactividades.domain.NovedadesGrupo
+import com.asir.moodleactividades.domain.TextosMovimiento
+import com.asir.moodleactividades.domain.TipoMovimiento
 import com.asir.moodleactividades.ui.textoRelativo
 
 object Recordatorios {
 
     const val CANAL_ENTREGAS = "entregas"
     const val CANAL_NOVEDADES = "novedades"
-    const val CANAL_NOTAS = "notas"
+
+    /**
+     * Desde la 2.11 una nota suena y asoma por arriba, como un mensaje. La importancia de un
+     * canal no se puede subir una vez creado, así que es un canal nuevo y el antiguo se borra.
+     */
+    const val CANAL_NOTAS = "notas_publicadas"
+    const val CANAL_MOVIMIENTOS = "movimientos"
     const val CANAL_GRUPOS = "grupos"
+    private const val CANAL_NOTAS_ANTIGUO = "notas"
 
     fun crearCanales(contexto: Context) {
         val gestor = NotificationManagerCompat.from(contexto)
@@ -49,9 +60,17 @@ object Recordatorios {
         gestor.createNotificationChannel(
             NotificationChannel(
                 CANAL_NOTAS,
-                "Notas publicadas",
+                "Notas",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply { description = "Notas nuevas, corregidas o publicadas y comentarios del profesor" }
+        )
+        runCatching { gestor.deleteNotificationChannel(CANAL_NOTAS_ANTIGUO) }
+        gestor.createNotificationChannel(
+            NotificationChannel(
+                CANAL_MOVIMIENTOS,
+                "Otros movimientos de Moodle",
                 NotificationManager.IMPORTANCE_DEFAULT
-            ).apply { description = "Avisos cuando un profesor califica una tarea o un examen" }
+            ).apply { description = "Plazos cambiados, entregas que vuelven a estar pendientes y actividades retiradas" }
         )
         // Un mensaje se quiere ver al momento: este canal suena y asoma por arriba.
         gestor.createNotificationChannel(
@@ -76,54 +95,105 @@ object Recordatorios {
             id = actividad.id.hashCode(),
             titulo = actividad.nombre,
             texto = "${actividad.curso} · ${textoRelativo(actividad.fechaLimite)}",
-            url = actividad.url
+            url = actividad.url,
+            clave = actividad.clave
         )
     }
 
     /**
-     * Una notificación por nota, no una agrupada: lo que se quiere saber de un vistazo es
-     * qué han corregido y con qué nota, y eso no cabe en un resumen.
+     * Lo que ha cambiado en Moodle, según lo que el alumno quiera que le suene. Una
+     * notificación por movimiento, que cuenta de un vistazo qué ha pasado («Nota nueva:
+     * 8,50 / 10», si aprueba, el comentario del profesor) y que al tocarla abre su ficha. Si
+     * llegan varias de golpe van juntas y suenan una sola vez; ya no hay tope de cinco.
      */
-    fun avisarDeNotas(contexto: Context, publicadas: List<Calificacion>) {
-        publicadas.take(MAX_NOTAS_POR_VEZ).forEach { calificacion ->
-            notificar(
-                contexto = contexto,
-                canal = CANAL_NOTAS,
-                tipo = TipoAviso.NOTA,
-                // Estable entre comprobaciones, para que la misma nota no se duplique.
-                id = (calificacion.curso + "|" + calificacion.nombre).hashCode(),
-                titulo = if (calificacion.oculta) {
-                    "Nota oculta: ${calificacion.nota}"
-                } else {
-                    "Nota publicada: ${calificacion.nota}"
-                },
-                texto = "${calificacion.nombre} · ${calificacion.curso}",
-                url = calificacion.url
-            )
-        }
+    fun avisarDeMovimientos(contexto: Context, movimientos: List<Movimiento>, ajustes: AjustesAvisos) {
+        if (movimientos.isEmpty() || !puedeNotificar(contexto)) return
+        movimientos
+            .mapNotNull { movimiento -> canalDe(movimiento.tipo.aviso, ajustes)?.let { it to movimiento } }
+            .groupBy({ it.first }, { it.second })
+            .forEach { (canal, suyos) -> avisarEnGrupo(contexto, canal, suyos) }
     }
 
-    fun avisarDeNovedades(contexto: Context, nuevas: List<Actividad>) {
-        if (nuevas.isEmpty()) return
+    private fun canalDe(clase: ClaseAviso, ajustes: AjustesAvisos): String? = when (clase) {
+        ClaseAviso.NOTAS -> CANAL_NOTAS.takeIf { ajustes.avisarNotas }
+        ClaseAviso.NOVEDADES -> CANAL_NOVEDADES.takeIf { ajustes.avisarNuevas }
+        ClaseAviso.OTROS -> CANAL_MOVIMIENTOS.takeIf { ajustes.avisarCambios }
+        ClaseAviso.NINGUNO -> null
+    }
 
-        val (titulo, texto) = if (nuevas.size == 1) {
-            val unica = nuevas.first()
-            "Nueva actividad: ${unica.nombre}" to unica.curso
-        } else {
-            val asignaturas = nuevas.map { it.curso }.filter { it.isNotBlank() }.distinct()
-            "${nuevas.size} actividades nuevas" to asignaturas.take(3).joinToString(", ")
+    private fun avisarEnGrupo(contexto: Context, canal: String, movimientos: List<Movimiento>) {
+        val grupo = "$PREFIJO_GRUPO.$canal"
+        val varios = movimientos.size > 1
+        val prioridad = if (canal == CANAL_NOTAS) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT
+
+        movimientos.forEach { movimiento ->
+            val id = idDe(movimiento)
+            val texto = TextosMovimiento.subtitulo(movimiento)
+            val largo = (listOf(texto) + TextosMovimiento.detalle(movimiento))
+                .filter { it.isNotBlank() }
+                .joinToString("\n")
+            val aviso = NotificationCompat.Builder(contexto, canal)
+                .setContentTitle(TextosMovimiento.titulo(movimiento))
+                .setContentText(texto)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(largo))
+                .setWhen(movimiento.momento * 1000)
+                .setShowWhen(true)
+                .setPriority(prioridad)
+                .setGroup(grupo)
+                .setContentIntent(abrir(contexto, seccionDe(movimiento), id, movimiento.claveDestino))
+            // Varias a la vez: suena el resumen, no cada una.
+            if (varios) aviso.setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_SUMMARY)
+            mostrar(contexto, aviso, canal, id)
         }
+        if (!varios) return
 
-        notificar(
-            contexto = contexto,
-            canal = CANAL_NOVEDADES,
-            tipo = TipoAviso.NUEVA,
-            id = 1,
-            titulo = titulo,
-            texto = texto,
-            url = nuevas.singleOrNull()?.url
+        val titulo = resumenDe(canal, movimientos)
+        val estilo = NotificationCompat.InboxStyle().setBigContentTitle(titulo)
+        movimientos.take(MAX_LINEAS_RESUMEN).forEach { estilo.addLine(lineaDe(it)) }
+        if (movimientos.size > MAX_LINEAS_RESUMEN) estilo.setSummaryText("y ${movimientos.size - MAX_LINEAS_RESUMEN} más")
+        mostrar(
+            contexto,
+            NotificationCompat.Builder(contexto, canal)
+                .setContentTitle(titulo)
+                .setContentText(movimientos.map { it.curso }.filter { it.isNotBlank() }.distinct().take(3).joinToString(", "))
+                .setStyle(estilo)
+                .setPriority(prioridad)
+                .setGroup(grupo)
+                .setGroupSummary(true)
+                .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_SUMMARY)
+                .setContentIntent(abrir(contexto, "AVISOS", CODIGO_RESUMEN + canal.length)),
+            canal,
+            ID_RESUMEN
         )
     }
+
+    /**
+     * Estable entre comprobaciones: un cambio posterior de la misma nota sustituye a la
+     * notificación anterior en vez de sumarse. De una actividad, uno por tipo: que cambie el
+     * plazo y que se reabra la entrega son dos cosas distintas.
+     */
+    private fun idDe(movimiento: Movimiento): Int =
+        if (movimiento.enNotas && movimiento.claveNota != null) {
+            "nota|${movimiento.claveNota}".hashCode()
+        } else {
+            "${movimiento.tipo.name}|${movimiento.claveActividad ?: movimiento.curso}".hashCode()
+        }
+
+    /** Una nota abre Notas; lo retirado ya no está en Tareas y se ve en Movimientos. */
+    private fun seccionDe(movimiento: Movimiento): String = when {
+        movimiento.enNotas -> "NOTAS"
+        movimiento.tipo == TipoMovimiento.ACTIVIDAD_RETIRADA -> "AVISOS"
+        else -> "ACTIVIDADES"
+    }
+
+    private fun resumenDe(canal: String, movimientos: List<Movimiento>): String = when (canal) {
+        CANAL_NOTAS -> "${movimientos.size} novedades en tus notas"
+        CANAL_NOVEDADES -> "${movimientos.sumOf { it.cantidad }} actividades nuevas"
+        else -> "${movimientos.size} cambios en Moodle"
+    }
+
+    private fun lineaDe(movimiento: Movimiento): String =
+        TextosMovimiento.titulo(movimiento) + " · " + if (movimiento.enNotas) movimiento.nombre else movimiento.curso
 
     /**
      * Una notificación por grupo con lo que ha llegado desde que se abrió por última vez
@@ -174,14 +244,19 @@ object Recordatorios {
         runCatching { NotificationManagerCompat.from(contexto).notify(canal, id, aviso.build()) }
     }
 
-    /** Tocar el aviso lleva a la pestaña de lo que cuenta. */
-    private fun abrir(contexto: Context, seccion: String, codigo: Int): PendingIntent =
+    /**
+     * Tocar el aviso lleva a la pestaña de lo que cuenta y, con [clave], a su ficha. El
+     * [codigo] distingue un PendingIntent de otro: Android no mira los extras para eso, y con
+     * el mismo código la última notificación cambiaría la ficha que abren las demás.
+     */
+    private fun abrir(contexto: Context, seccion: String, codigo: Int, clave: String? = null): PendingIntent =
         PendingIntent.getActivity(
             contexto,
             codigo,
             Intent(contexto, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                .putExtra(MainActivity.EXTRA_SECCION, seccion),
+                .putExtra(MainActivity.EXTRA_SECCION, seccion)
+                .apply { if (clave != null) putExtra(MainActivity.EXTRA_CLAVE, clave) },
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
@@ -192,7 +267,9 @@ object Recordatorios {
         id: Int,
         titulo: String,
         texto: String,
-        url: String? = null
+        url: String? = null,
+        /** La ficha que abre al tocarlo. */
+        clave: String? = null
     ) {
         // El historial se guarda aunque Android tenga las notificaciones bloqueadas: dentro de
         // la app el aviso sigue teniendo sentido.
@@ -209,8 +286,13 @@ object Recordatorios {
         if (!puedeNotificar(contexto)) return
 
         // Tocar el aviso lleva a donde está lo que cuenta: una nota a Notas, una entrega a
-        // Tareas. Un PendingIntent por tipo basta, porque solo cambia la sección.
-        val abrirApp = abrir(contexto, if (tipo == TipoAviso.NOTA) "NOTAS" else "ACTIVIDADES", tipo.ordinal)
+        // Tareas. Sin ficha, un PendingIntent por tipo basta; con ficha, uno por aviso.
+        val abrirApp = abrir(
+            contexto,
+            if (tipo == TipoAviso.NOTA) "NOTAS" else "ACTIVIDADES",
+            if (clave != null) id else tipo.ordinal,
+            clave
+        )
 
         val aviso = NotificationCompat.Builder(contexto, canal)
             .setContentTitle(titulo)
@@ -223,11 +305,16 @@ object Recordatorios {
         mostrar(contexto, aviso, canal, id)
     }
 
-    private const val MAX_NOTAS_POR_VEZ = 5
     private const val MAX_LINEAS_CHAT = 5
+    private const val MAX_LINEAS_RESUMEN = 6
+    private const val PREFIJO_GRUPO = "com.asir.moodleactividades"
 
     /** Lejos de los ordinales de [TipoAviso], que también son códigos de PendingIntent. */
     private const val CODIGO_GRUPOS = 100
+    private const val CODIGO_RESUMEN = 200
+
+    /** El resumen de cada grupo; la etiqueta es el canal, así que no choca entre canales. */
+    private const val ID_RESUMEN = 0
 
     /** El azul de la app, para el icono pequeño de la barra de estado. */
     private val COLOR_MARCA = 0xFF1F5FD1.toInt()
