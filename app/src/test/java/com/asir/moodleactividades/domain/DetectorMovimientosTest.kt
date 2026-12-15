@@ -259,6 +259,67 @@ class DetectorMovimientosTest {
         assertEquals(listOf(delLibro, otra), guardada)
     }
 
+    @Test
+    fun `dos calificaciones con el mismo nombre y distinto enlace no se cruzan`() {
+        // La tarea para subir el examen, sin nota, y la nota del examen: se llaman igual.
+        val tarea = nota("BD", "Examen UD2", "").copy(url = "https://moodle/mod/assign/view.php?id=1")
+        val examen = nota("BD", "Examen UD2", "6").copy(
+            tipo = TipoActividad.CUESTIONARIO,
+            url = "https://moodle/mod/quiz/view.php?id=2"
+        )
+        val unOrden = listOf(curso("BD", tarea, examen))
+        val otroOrden = listOf(curso("BD", examen, tarea))
+
+        assertEquals(emptyList<Movimiento>(), deNotas(unOrden, unOrden))
+        assertEquals(emptyList<Movimiento>(), deNotas(otroOrden, otroOrden))
+        assertEquals(emptyList<Movimiento>(), deNotas(unOrden, otroOrden))
+    }
+
+    @Test
+    fun `dos calificaciones iguales sin enlace no dan una nota retirada en cada comprobación`() {
+        val sinNota = nota("BD", "Examen UD2", "")
+        val conNota = nota("BD", "Examen UD2", "6")
+
+        assertEquals(emptyList<Movimiento>(), deNotas(listOf(curso("BD", sinNota, conNota)), listOf(curso("BD", sinNota, conNota))))
+        assertEquals(emptyList<Movimiento>(), deNotas(listOf(curso("BD", conNota, sinNota)), listOf(curso("BD", conNota, sinNota))))
+        assertEquals(emptyList<Movimiento>(), deNotas(listOf(curso("BD", sinNota, conNota)), listOf(curso("BD", conNota, sinNota))))
+    }
+
+    @Test
+    fun `entre dos que se llaman igual se ve cuál ha cambiado`() {
+        val sinNota = nota("BD", "Examen UD2", "")
+        val conNota = nota("BD", "Examen UD2", "6")
+
+        val cambiada = deNotas(
+            listOf(curso("BD", sinNota, conNota)),
+            listOf(curso("BD", sinNota, conNota.copy(nota = "7")))
+        ).single()
+        val nueva = deNotas(
+            listOf(curso("BD", sinNota, conNota)),
+            listOf(curso("BD", sinNota.copy(nota = "5"), conNota))
+        ).single()
+
+        assertEquals(TipoMovimiento.NOTA_CAMBIADA, cambiada.tipo)
+        assertEquals("6", cambiada.notaAntes)
+        assertEquals("7", cambiada.notaDespues)
+        assertEquals(TipoMovimiento.NOTA_NUEVA, nueva.tipo)
+        assertEquals("5", nueva.notaDespues)
+    }
+
+    @Test
+    fun `la limpieza quita del registro los movimientos repetidos idénticos`() {
+        val retirada = Movimiento(
+            momento = 1, tipo = TipoMovimiento.NOTA_RETIRADA, curso = "BD", nombre = "Examen UD2", notaAntes = "6"
+        )
+        val otra = Movimiento(
+            momento = 2, tipo = TipoMovimiento.NOTA_NUEVA, curso = "BD", nombre = "Práctica", notaDespues = "8"
+        )
+        val registro = listOf(retirada.copy(momento = 5), otra, retirada.copy(momento = 4), retirada.copy(momento = 3))
+
+        assertEquals(listOf(otra), LimpiezaMovimientos.sinRepetidos(registro))
+        assertEquals(listOf(otra), LimpiezaMovimientos.sinRepetidos(listOf(otra)))
+    }
+
     // ------------------------------------------------------------------ actividades
 
     private fun actividad(

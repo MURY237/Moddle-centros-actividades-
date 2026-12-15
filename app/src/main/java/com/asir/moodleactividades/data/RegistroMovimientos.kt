@@ -2,6 +2,7 @@ package com.asir.moodleactividades.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.asir.moodleactividades.domain.LimpiezaMovimientos
 import com.asir.moodleactividades.domain.Movimiento
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -16,10 +17,15 @@ class RegistroMovimientos(contexto: Context) {
     private val prefs = contexto.applicationContext
         .getSharedPreferences("movimientos", Context.MODE_PRIVATE)
 
+    init {
+        limpiarRepetidosUnaVez()
+    }
+
     /**
      * Apunta los movimientos y devuelve los que de verdad eran nuevos. La carga de la pantalla
      * y la de fondo pueden coincidir y detectar lo mismo: lo repetido no se apunta otra vez,
-     * y así tampoco se avisa dos veces.
+     * y así tampoco se avisa dos veces. La ventana es amplia a propósito: si algún día un
+     * fallo hiciera detectar lo mismo en cada comprobación, avisaría una vez y no cada hora.
      */
     fun anadir(movimientos: List<Movimiento>): List<Movimiento> {
         if (movimientos.isEmpty()) return emptyList()
@@ -72,6 +78,20 @@ class RegistroMovimientos(contexto: Context) {
         prefs.unregisterOnSharedPreferenceChangeListener(oyente)
     }
 
+    /** Quita lo que la 2.11 apuntó repetido cada hora. Solo hace falta una vez. */
+    private fun limpiarRepetidosUnaVez() {
+        if (prefs.getBoolean(LIMPIO_2_11_1, false)) return
+        synchronized(CERROJO) {
+            val actuales = leer()
+            val limpios = LimpiezaMovimientos.sinRepetidos(actuales)
+            val editor = prefs.edit().putBoolean(LIMPIO_2_11_1, true)
+            if (limpios.size != actuales.size) {
+                runCatching { json.encodeToString(limpios) }.getOrNull()?.let { editor.putString(LISTA, it) }
+            }
+            editor.apply()
+        }
+    }
+
     private fun guardar(movimientos: List<Movimiento>) {
         // Sin tope, el registro crecería sin fin dentro de las preferencias.
         val recortado = movimientos.sortedByDescending { it.momento }.take(MAXIMO)
@@ -83,7 +103,8 @@ class RegistroMovimientos(contexto: Context) {
         const val LISTA = "lista"
         const val LEIDOS_HASTA = "leidos_hasta"
         const val MAXIMO = 250
-        const val VENTANA_REPETICION = 3600L
+        const val VENTANA_REPETICION = 12 * 3600L
+        const val LIMPIO_2_11_1 = "limpio_2_11_1"
         val json = Json { ignoreUnknownKeys = true }
 
         /** El trabajo de fondo y la pantalla escriben desde hilos distintos del mismo proceso. */

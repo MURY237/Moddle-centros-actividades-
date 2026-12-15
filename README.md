@@ -144,6 +144,11 @@ filtros por notas, actividades, plazos y entregas. Tocar un movimiento abre su f
 | Plazo ampliado o adelantado, entrega que vuelve a estar pendiente, actividad retirada, nota retirada | Sí (canal Otros movimientos) |
 | Entrega registrada o intento terminado, nota ocultada, total del curso que cambia solo | No, solo se apunta |
 
+Cada calificación se reconoce por el enlace de su actividad, no solo por el nombre: una
+asignatura puede tener dos que se llaman igual (la tarea para subir el examen y la nota del
+examen), y la 2.11 las cruzaba y apuntaba una «Nota retirada» en cada comprobación. La
+2.11.1 lo corrige y borra esas repeticiones del registro.
+
 La comparación se hace antes de guardar la carga nueva: hasta la 2.10, si el alumno abría
 la app y refrescaba antes que la comprobación de fondo, la novedad se perdía y no avisaba.
 Para no avisar en falso, en la primera carga no hay movimientos, una asignatura cuyo libro

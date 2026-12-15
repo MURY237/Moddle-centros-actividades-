@@ -188,11 +188,12 @@ object DetectorMovimientos {
         // solo es nuevo si el libro respondió las dos veces: si no, es que antes no se veía.
         val valenLasNuevas = !legado && previo.delLibro && curso.delLibro
 
-        val previas = previo.calificaciones.associateBy { it.clave }
+        val previas = previo.calificaciones.filterNot { it.esTotalDelCurso }.groupBy(::identidad)
         val sueltos = curso.calificaciones
             .filterNot { it.esTotalDelCurso }
-            .mapNotNull { actual ->
-                val anterior = previas[actual.clave]
+            .groupBy(::identidad)
+            .flatMap { (id, actuales) -> emparejar(previas[id].orEmpty(), actuales) }
+            .mapNotNull { (anterior, actual) ->
                 val tipo = when {
                     anterior != null -> comparar(anterior, actual, comentarios = !legado)
                     valenLasNuevas && actual.calificada -> TipoMovimiento.NOTA_NUEVA
@@ -220,6 +221,42 @@ object DetectorMovimientos {
             )
         )
     }
+
+    /**
+     * Qué calificación es cada una. El nombre no basta: una asignatura puede tener dos con el
+     * mismo («Examen UD2» como tarea para subirlo y como nota del examen), y emparejar la que
+     * no tiene nota con la que sí daba una «Nota retirada» en cada comprobación. El enlace
+     * lleva el identificador de la actividad en Moodle; sin enlace, el tipo y el nombre.
+     */
+    private fun identidad(calificacion: Calificacion): String =
+        calificacion.url?.takeIf { it.isNotBlank() }
+            ?: "${calificacion.tipo.name}|${calificacion.nombre.trim()}"
+
+    /**
+     * Empareja las calificaciones de antes y de ahora con la misma identidad. Casi siempre hay
+     * una de cada; si aun así se repiten, primero se apartan las que no han cambiado y el resto
+     * se empareja en orden, para que dos iguales no se comparen cruzadas. Lo que queda sin
+     * pareja ahora ha aparecido (antes = null); lo que queda sin pareja de antes se ignora.
+     */
+    private fun emparejar(
+        antes: List<Calificacion>,
+        ahora: List<Calificacion>
+    ): List<Pair<Calificacion?, Calificacion>> {
+        if (antes.size == 1 && ahora.size == 1) return listOf(antes.single() to ahora.single())
+        val libres = antes.toMutableList()
+        val cambiadas = ahora.filter { actual ->
+            val igual = libres.indexOfFirst { sinCambios(it, actual) }
+            if (igual >= 0) libres.removeAt(igual)
+            igual < 0
+        }
+        return cambiadas.map { actual -> libres.removeFirstOrNull() to actual }
+    }
+
+    private fun sinCambios(una: Calificacion, otra: Calificacion): Boolean =
+        una.calificada == otra.calificada &&
+            (!una.calificada || !distintas(una.nota, otra.nota)) &&
+            una.oculta == otra.oculta &&
+            una.comentario == otra.comentario
 
     private fun comparar(anterior: Calificacion, actual: Calificacion, comentarios: Boolean): TipoMovimiento? {
         val comentarioNuevo = comentarios && actual.comentario.isNotBlank() &&
