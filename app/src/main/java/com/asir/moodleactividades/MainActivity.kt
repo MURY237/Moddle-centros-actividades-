@@ -69,12 +69,12 @@ class MainActivity : ComponentActivity() {
         intent?.data?.takeIf { it.scheme in SsoLogin.ESQUEMAS_ACEPTADOS }?.toString()
 
     /**
-     * Solo pestañas: una notificación no debe poder abrir a ciegas cualquier pantalla. La
-     * clave solo busca una ficha entre lo ya cargado; si no la encuentra, no pasa nada.
+     * Una notificación no debe poder abrir a ciegas cualquier pantalla. La clave solo busca
+     * una ficha entre lo ya cargado; si no la encuentra, no pasa nada.
      */
     private fun destinoDe(intent: Intent?): Destino? {
         val seccion = intent?.getStringExtra(EXTRA_SECCION)
-            ?.let { nombre -> Seccion.PESTANAS.firstOrNull { it.name == nombre } }
+            ?.let { nombre -> Seccion.DESDE_AVISOS.firstOrNull { it.name == nombre } }
             ?: return null
         val clave = intent.getStringExtra(EXTRA_CLAVE)?.takeIf { it.isNotBlank() && it.length <= MAX_CLAVE }
         return Destino(seccion, clave)

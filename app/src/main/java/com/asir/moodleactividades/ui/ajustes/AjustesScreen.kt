@@ -15,8 +15,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.NoteAdd
 import androidx.compose.material.icons.filled.BatteryAlert
 import androidx.compose.material.icons.filled.BatteryFull
+import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Grade
@@ -55,16 +57,8 @@ import com.asir.moodleactividades.ui.theme.Tono
 fun AjustesAvisosSeccion(
     ajustes: AjustesAvisos,
     puedeNotificar: Boolean,
-    alCambiarEntregas: (Boolean) -> Unit,
-    alCambiarNuevas: (Boolean) -> Unit,
-    alCambiarNotas: (Boolean) -> Unit,
-    alCambiarAntelacion: (Int) -> Unit,
-    alCambiarFrecuencia: (Int) -> Unit,
-    alCambiarHora: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-    alCambiarGrupos: (Boolean) -> Unit = {},
-    alCambiarCambios: (Boolean) -> Unit = {},
-    alCambiarMinutosNotas: (Int) -> Unit = {}
+    alCambiar: (AjustesAvisos) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         TituloSeccion("Notificaciones")
@@ -97,7 +91,7 @@ fun AjustesAvisosSeccion(
                 icono = Icons.Default.NotificationsActive,
                 tono = Tono.AVISO,
                 activo = ajustes.avisarEntregas,
-                alCambiar = alCambiarEntregas
+                alCambiar = { alCambiar(ajustes.copy(avisarEntregas = it)) }
             )
             if (ajustes.avisarEntregas) {
                 FilaOpciones(
@@ -105,7 +99,7 @@ fun AjustesAvisosSeccion(
                     opciones = AjustesAvisos.ANTELACIONES,
                     seleccionada = ajustes.antelacionHoras,
                     etiqueta = { AjustesAvisos.etiquetaAntelacion(it) },
-                    alElegir = alCambiarAntelacion
+                    alElegir = { alCambiar(ajustes.copy(antelacionHoras = it)) }
                 )
             }
             DivisorFila()
@@ -116,17 +110,35 @@ fun AjustesAvisosSeccion(
                 icono = Icons.Default.Grade,
                 tono = Tono.EXITO,
                 activo = ajustes.avisarNotas,
-                alCambiar = alCambiarNotas
+                alCambiar = { alCambiar(ajustes.copy(avisarNotas = it)) }
             )
-            if (ajustes.avisarNotas) {
+            DivisorFila()
+            FilaInterruptor(
+                titulo = "Anuncios del profesorado",
+                detalle = "Lo que se publica en el foro de avisos de cada asignatura.",
+                icono = Icons.Default.Campaign,
+                tono = Tono.INFO,
+                activo = ajustes.avisarAnuncios,
+                alCambiar = { alCambiar(ajustes.copy(avisarAnuncios = it)) }
+            )
+            if (ajustes.algunoRapido) {
                 FilaOpciones(
-                    titulo = "Mirar las notas",
+                    titulo = "Mirar notas y anuncios",
                     opciones = AjustesAvisos.MINUTOS_NOTAS,
                     seleccionada = ajustes.minutosNotas,
                     etiqueta = { AjustesAvisos.etiquetaMinutosNotas(it) },
-                    alElegir = alCambiarMinutosNotas
+                    alElegir = { alCambiar(ajustes.copy(minutosNotas = it)) }
                 )
             }
+            DivisorFila()
+            FilaInterruptor(
+                titulo = "Apuntes y materiales",
+                detalle = "Documentos, enlaces y carpetas nuevos o cambiados por otra versión.",
+                icono = Icons.AutoMirrored.Filled.NoteAdd,
+                tono = Tono.INFO,
+                activo = ajustes.avisarMaterial,
+                alCambiar = { alCambiar(ajustes.copy(avisarMaterial = it)) }
+            )
             DivisorFila()
             FilaInterruptor(
                 titulo = "Actividades nuevas",
@@ -134,7 +146,7 @@ fun AjustesAvisosSeccion(
                 icono = Icons.Default.NewReleases,
                 tono = Tono.INFO,
                 activo = ajustes.avisarNuevas,
-                alCambiar = alCambiarNuevas
+                alCambiar = { alCambiar(ajustes.copy(avisarNuevas = it)) }
             )
             DivisorFila()
             FilaInterruptor(
@@ -144,7 +156,7 @@ fun AjustesAvisosSeccion(
                 icono = Icons.Default.Event,
                 tono = Tono.AVISO,
                 activo = ajustes.avisarCambios,
-                alCambiar = alCambiarCambios
+                alCambiar = { alCambiar(ajustes.copy(avisarCambios = it)) }
             )
             DivisorFila()
             FilaInterruptor(
@@ -157,7 +169,7 @@ fun AjustesAvisosSeccion(
                 icono = Icons.Default.Forum,
                 tono = Tono.INFO,
                 activo = ajustes.avisarGrupos,
-                alCambiar = alCambiarGrupos
+                alCambiar = { alCambiar(ajustes.copy(avisarGrupos = it)) }
             )
         }
 
@@ -169,7 +181,7 @@ fun AjustesAvisosSeccion(
                 opciones = AjustesAvisos.FRECUENCIAS,
                 seleccionada = ajustes.comprobacionesDiarias,
                 etiqueta = { AjustesAvisos.etiquetaFrecuencia(it) },
-                alElegir = alCambiarFrecuencia,
+                alElegir = { alCambiar(ajustes.copy(comprobacionesDiarias = it)) },
                 arriba = Espacio.l
             )
             DivisorFila()
@@ -178,7 +190,7 @@ fun AjustesAvisosSeccion(
                 opciones = HORAS,
                 seleccionada = ajustes.horaPreferida,
                 etiqueta = { AjustesAvisos.etiquetaHora(it) },
-                alElegir = alCambiarHora,
+                alElegir = { alCambiar(ajustes.copy(horaPreferida = it)) },
                 arriba = Espacio.l
             )
             DivisorFila()
@@ -186,8 +198,8 @@ fun AjustesAvisosSeccion(
         }
 
         Text(
-            text = "Los avisos llegan con la app cerrada. Las notas se miran aparte, con una " +
-                "consulta ligera; lo demás, en estas comprobaciones. Android decide el momento " +
+            text = "Los avisos llegan con la app cerrada. Las notas y los anuncios se miran aparte, " +
+                "con una consulta ligera; lo demás, en estas comprobaciones. Android decide el momento " +
                 "exacto para ahorrar batería, así que pueden retrasarse unos minutos.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

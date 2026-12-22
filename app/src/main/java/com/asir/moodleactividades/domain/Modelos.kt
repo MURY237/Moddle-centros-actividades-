@@ -25,19 +25,11 @@ enum class GrupoPlazo(val etiqueta: String) {
     SIN_FECHA("Sin fecha límite")
 }
 
-enum class RangoTiempo(val etiqueta: String, val dias: Int?) {
-    HOY("Hoy", 0),
-    SEMANA("7 días", 7),
-    MES("30 días", 30),
-    TRIMESTRE("3 meses", 90),
-    TODO("Todo", null)
-}
-
-enum class FiltroEstado(val etiqueta: String, val estado: EstadoActividad?) {
-    TODAS("Todas", null),
-    PENDIENTES("Pendientes", EstadoActividad.PENDIENTE),
-    ENTREGADAS("Entregadas", EstadoActividad.ENTREGADA),
-    NO_ENTREGADAS("No entregadas", EstadoActividad.NO_ENTREGADA)
+enum class FiltroEstado(val etiqueta: String) {
+    PENDIENTES("Pendientes"),
+    NO_ENTREGADAS("Sin entregar"),
+    ENTREGADAS("Entregadas"),
+    TODAS("Todas")
 }
 
 @Serializable
@@ -65,6 +57,18 @@ data class Actividad(
     val notaMaxima: Double? = null,
     /** La nota se conoce, pero en el libro de calificaciones de Moodle está oculta. */
     val notaOculta: Boolean = false,
+    /** El identificador de la actividad dentro del curso, el mismo que lleva su enlace. */
+    val cmid: Long = 0,
+    val idCurso: Long = 0,
+    /** Desde cuándo se puede hacer o entregar. */
+    val apertura: Long? = null,
+    /** Hasta cuándo se admite con retraso, si es después del plazo. */
+    val cierre: Long? = null,
+    /** El plazo propio de este alumno, si el profesor se lo ha ampliado. */
+    val prorroga: Long? = null,
+    /** Cuestionarios: cuánto dura, en segundos, y cuántas veces se puede hacer; 0 es sin límite. */
+    val duracion: Long = 0,
+    val intentos: Int = 0,
     /**
      * El alumno la ha dado por entregada aunque Moodle no lo sepa: un examen que solo tiene
      * nota no tiene nada que subir. No se guarda en la copia: se aplica al leerla.
@@ -128,13 +132,20 @@ enum class FiltroNotas(val etiqueta: String) {
     SIN_CALIFICAR("Sin calificar")
 }
 
-data class SeccionActividades(
-    val grupo: GrupoPlazo,
-    val actividades: List<Actividad>
-)
-
 data class ResumenActividades(
     val pendientes: Int,
     val entregadas: Int,
     val noEntregadas: Int
 )
+
+object PlazoTarea {
+
+    /**
+     * El plazo que de verdad tiene el alumno: el de la tarea o, si el profesor le ha dado más
+     * tiempo, el suyo. Una prórroga anterior al plazo no lo acorta.
+     */
+    fun efectivo(plazo: Long, prorroga: Long?): Long? {
+        if (plazo <= 0) return prorroga?.takeIf { it > 0 }
+        return maxOf(plazo, prorroga ?: 0L)
+    }
+}

@@ -1,5 +1,11 @@
 package com.asir.moodleactividades.data.net
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -10,6 +16,8 @@ import okhttp3.Request
 import retrofit2.Retrofit
 import retrofit2.converter.scalars.ScalarsConverterFactory
 import java.io.File
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 class MoodleClient(
@@ -57,6 +65,95 @@ class MoodleClient(
         return crudo
     }
 
+    suspend fun invocar(llamada: Llamada): String = invocar(llamada.funcion, llamada.comoRest())
+
+    /**
+     * Muchas llamadas en pocas peticiones, como hace la app oficial: preguntar por la entrega
+     * de cien tareas son diez peticiones y no cien. Cada una sale con su resultado o su fallo,
+     * en el mismo orden, y nunca lanza por el fallo de una sola.
+     *
+     * Si el centro no abre la llamada agrupada, o su cortafuegos la rechaza, se hacen de una
+     * en una y ese sitio no se vuelve a intentar agrupar hasta el próximo arranque.
+     */
+    suspend fun invocarVarias(
+        llamadas: List<Llamada>,
+        porLote: Int = LLAMADAS_POR_LOTE,
+        aLaVez: Int = PETICIONES_A_LA_VEZ
+    ): List<Result<String>> = coroutineScope {
+        val limitador = Semaphore(aLaVez)
+        if (llamadas.size < 2 || urlSitio in sitiosSinLotes) {
+            return@coroutineScope sueltas(llamadas, limitador)
+        }
+        llamadas.chunked(porLote.coerceAtLeast(1))
+            .map { lote -> async { enLote(lote, limitador) } }
+            .awaitAll()
+            .flatten()
+    }
+
+    private suspend fun enLote(lote: List<Llamada>, limitador: Semaphore): List<Result<String>> {
+        val resultados = mutableListOf<Result<String>>()
+        var fallos = 0
+        while (resultados.size < lote.size) {
+            val resto = lote.drop(resultados.size)
+            // Moodle corta el lote en la primera llamada que falla y no hace las siguientes: si
+            // fallan muchas, volver a agrupar en cada corte saldría más caro que ir sueltas.
+            if (resto.size == 1 || fallos >= CORTES_POR_LOTE || urlSitio in sitiosSinLotes) {
+                resultados += sueltas(resto, limitador)
+                break
+            }
+            val intento = runCatching { limitador.withPermit { pedirLote(resto) } }
+            val respuestas = intento.getOrElse { fallo ->
+                if (fallo is CancellationException) throw fallo
+                // Sin red o con el token anulado, de una en una fallaría igual y tardaría más.
+                // «accessexception» no cuenta: Moodle dice lo mismo de una función no abierta.
+                if (fallo is IOException || (fallo is MoodleException && fallo.codigo == "invalidtoken")) {
+                    return resultados + resto.map { Result.failure(fallo) }
+                }
+                sitiosSinLotes += urlSitio
+                emptyList()
+            }
+            resultados += respuestas.take(resto.size)
+            if (respuestas.lastOrNull()?.isFailure == true) fallos++
+            // Un lote que no contesta nada no avanza: el resto, suelto.
+            if (respuestas.isEmpty()) {
+                resultados += sueltas(resto, limitador)
+                break
+            }
+        }
+        return resultados
+    }
+
+    private suspend fun sueltas(llamadas: List<Llamada>, limitador: Semaphore): List<Result<String>> = coroutineScope {
+        llamadas.map { llamada ->
+            async {
+                limitador.withPermit { runCatching { invocar(llamada) } }
+                    .onFailure { if (it is CancellationException) throw it }
+            }
+        }.awaitAll()
+    }
+
+    private suspend fun pedirLote(lote: List<Llamada>): List<Result<String>> {
+        val crudo = invocar(
+            FUNCION_LOTES,
+            buildMap {
+                lote.forEachIndexed { indice, llamada ->
+                    put("requests[$indice][function]", llamada.funcion)
+                    put("requests[$indice][arguments]", llamada.argumentos.toString())
+                }
+            }
+        )
+        return decodificar<RespuestaLoteDto>(crudo).responses.map { respuesta ->
+            if (!respuesta.error) {
+                Result.success(respuesta.data ?: "null")
+            } else {
+                val detalle = respuesta.exception?.let { texto ->
+                    runCatching { json.decodeFromString<ExcepcionLoteDto>(texto) }.getOrNull()
+                }
+                Result.failure(MoodleException(detalle?.codigo, detalle?.message ?: "Error de Moodle."))
+            }
+        }
+    }
+
     private fun comprobarError(elemento: JsonElement) {
         val objeto = elemento as? JsonObject ?: return
         val codigo = objeto.texto("errorcode") ?: return
@@ -68,6 +165,15 @@ class MoodleClient(
 
     companion object {
         const val SERVICIO_MOVIL = "moodle_mobile_app"
+        const val FUNCION_LOTES = "tool_mobile_call_external_functions"
+
+        /** Las mismas que agrupa la app oficial. */
+        const val LLAMADAS_POR_LOTE = 10
+        private const val PETICIONES_A_LA_VEZ = 3
+        private const val CORTES_POR_LOTE = 3
+
+        /** Los que han rechazado la llamada agrupada desde que arrancó la app. */
+        private val sitiosSinLotes: MutableSet<String> = ConcurrentHashMap.newKeySet()
         const val USER_AGENT = "MoodleActividades (Android)"
 
         /** Descarga una página cualquiera del sitio; null si no se pudo leer. */

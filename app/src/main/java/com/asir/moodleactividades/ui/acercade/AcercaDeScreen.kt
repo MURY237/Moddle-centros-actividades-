@@ -52,20 +52,12 @@ private const val URL_REPOSITORIO = "https://github.com/${Actualizaciones.REPOSI
 fun AcercaDeScreen(
     ajustes: AjustesAvisos,
     puedeNotificar: Boolean,
-    alCambiarEntregas: (Boolean) -> Unit,
-    alCambiarNuevas: (Boolean) -> Unit,
-    alCambiarNotas: (Boolean) -> Unit,
-    alCambiarAntelacion: (Int) -> Unit,
-    alCambiarFrecuencia: (Int) -> Unit,
-    alCambiarHora: (Int) -> Unit,
+    alCambiarAjustes: (AjustesAvisos) -> Unit,
     asistencia: AsistenciaUiState,
     alComprobarAsistencia: () -> Unit,
     alVerFaltasSeneca: () -> Unit,
     modifier: Modifier = Modifier,
-    alVolver: (() -> Unit)? = null,
-    alCambiarGrupos: (Boolean) -> Unit = {},
-    alCambiarCambios: (Boolean) -> Unit = {},
-    alCambiarMinutosNotas: (Int) -> Unit = {}
+    alVolver: (() -> Unit)? = null
 ) {
     val contexto = LocalContext.current
 
@@ -79,19 +71,7 @@ fun AcercaDeScreen(
                 .padding(horizontal = Espacio.lateral)
                 .padding(bottom = Espacio.xl)
         ) {
-            AjustesAvisosSeccion(
-                ajustes = ajustes,
-                puedeNotificar = puedeNotificar,
-                alCambiarEntregas = alCambiarEntregas,
-                alCambiarNuevas = alCambiarNuevas,
-                alCambiarNotas = alCambiarNotas,
-                alCambiarAntelacion = alCambiarAntelacion,
-                alCambiarFrecuencia = alCambiarFrecuencia,
-                alCambiarHora = alCambiarHora,
-                alCambiarGrupos = alCambiarGrupos,
-                alCambiarCambios = alCambiarCambios,
-                alCambiarMinutosNotas = alCambiarMinutosNotas
-            )
+            AjustesAvisosSeccion(ajustes = ajustes, puedeNotificar = puedeNotificar, alCambiar = alCambiarAjustes)
 
             SeccionAsistencia(
                 estado = asistencia,

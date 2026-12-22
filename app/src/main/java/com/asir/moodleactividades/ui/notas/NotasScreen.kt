@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -82,10 +84,10 @@ data class AccionesNotas(
 @Composable
 fun NotasScreen(
     viewModel: NotasViewModel,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    lista: LazyListState = rememberLazyListState()
 ) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
-    val contexto = LocalContext.current
 
     NotasContenido(
         estado = estado,
@@ -96,12 +98,20 @@ fun NotasScreen(
             abrirDetalle = viewModel::abrirDetalle,
             diagnosticar = viewModel::diagnosticarExamenes
         ),
+        lista = lista,
         modifier = modifier
     )
 
     estado.diagnostico?.let { texto ->
         DialogoDiagnostico(texto = texto, alCerrar = viewModel::cerrarDiagnostico)
     }
+}
+
+/** La ficha de la nota abierta, que se puede abrir desde cualquier pantalla. */
+@Composable
+fun FichaNota(viewModel: NotasViewModel) {
+    val estado by viewModel.estado.collectAsStateWithLifecycle()
+    val contexto = LocalContext.current
 
     estado.detalle?.let { calificacion ->
         HojaDetalleNota(
@@ -147,7 +157,8 @@ private fun DialogoDiagnostico(texto: String, alCerrar: () -> Unit) {
 fun NotasContenido(
     estado: NotasUiState,
     acciones: AccionesNotas,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    lista: LazyListState = rememberLazyListState()
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         CabeceraPantalla(
@@ -176,6 +187,7 @@ fun NotasContenido(
             modifier = Modifier.fillMaxSize()
         ) {
             LazyColumn(
+                state = lista,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = Espacio.xl),
                 verticalArrangement = Arrangement.spacedBy(Espacio.m)

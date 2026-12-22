@@ -17,10 +17,18 @@ data class AjustesAvisos(
      * Cada cuánto se mira solo el libro de calificaciones, que es rápido, para avisar de una
      * nota sin esperar a la comprobación completa. 0: solo con la completa.
      */
-    val minutosNotas: Int = 60
+    val minutosNotas: Int = 60,
+    /** Lo que se publica en el foro de avisos de cada asignatura. Va con las notas. */
+    val avisarAnuncios: Boolean = true,
+    /** Apuntes y demás materiales, nuevos o cambiados. Va con la comprobación completa. */
+    val avisarMaterial: Boolean = true
 ) {
     /** Hay algo que comprobar en segundo plano con la cuenta de Moodle. */
-    val algunoDeMoodle: Boolean get() = avisarEntregas || avisarNuevas || avisarNotas || avisarCambios
+    val algunoDeMoodle: Boolean
+        get() = avisarEntregas || avisarNuevas || avisarCambios || avisarMaterial || algunoRapido
+
+    /** Lo que se mira a menudo, porque son pocas peticiones: notas y anuncios. */
+    val algunoRapido: Boolean get() = avisarNotas || avisarAnuncios
 
     val horasEntreComprobaciones: Long
         get() = (24L / comprobacionesDiarias.coerceIn(1, 24)).coerceAtLeast(1L)
@@ -73,7 +81,9 @@ class PreferenciasAvisos(contexto: Context) {
             avisarNotas = prefs.getBoolean(NOTAS, porDefecto.avisarNotas),
             avisarGrupos = prefs.getBoolean(GRUPOS, porDefecto.avisarGrupos),
             avisarCambios = prefs.getBoolean(CAMBIOS, porDefecto.avisarCambios),
-            minutosNotas = prefs.getInt(MINUTOS_NOTAS, porDefecto.minutosNotas)
+            minutosNotas = prefs.getInt(MINUTOS_NOTAS, porDefecto.minutosNotas),
+            avisarAnuncios = prefs.getBoolean(ANUNCIOS, porDefecto.avisarAnuncios),
+            avisarMaterial = prefs.getBoolean(MATERIAL, porDefecto.avisarMaterial)
         )
     }
 
@@ -88,6 +98,8 @@ class PreferenciasAvisos(contexto: Context) {
             .putBoolean(GRUPOS, ajustes.avisarGrupos)
             .putBoolean(CAMBIOS, ajustes.avisarCambios)
             .putInt(MINUTOS_NOTAS, ajustes.minutosNotas)
+            .putBoolean(ANUNCIOS, ajustes.avisarAnuncios)
+            .putBoolean(MATERIAL, ajustes.avisarMaterial)
             .apply()
     }
 
@@ -101,5 +113,7 @@ class PreferenciasAvisos(contexto: Context) {
         const val GRUPOS = "avisar_grupos"
         const val CAMBIOS = "avisar_cambios"
         const val MINUTOS_NOTAS = "minutos_notas"
+        const val ANUNCIOS = "avisar_anuncios"
+        const val MATERIAL = "avisar_material"
     }
 }

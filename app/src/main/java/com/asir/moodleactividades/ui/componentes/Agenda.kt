@@ -1,0 +1,165 @@
+package com.asir.moodleactividades.ui.componentes
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.EditCalendar
+import androidx.compose.material.icons.filled.TaskAlt
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.asir.moodleactividades.domain.Actividad
+import com.asir.moodleactividades.domain.Contenidos
+import com.asir.moodleactividades.domain.DiaAgenda
+import com.asir.moodleactividades.domain.EstadoActividad
+import com.asir.moodleactividades.domain.ExamenDeGrupo
+import com.asir.moodleactividades.ui.cuando
+import com.asir.moodleactividades.ui.theme.Tono
+import com.asir.moodleactividades.ui.theme.colorDeAsignatura
+import com.asir.moodleactividades.ui.theme.colores
+
+/** Las siglas de la asignatura en su color: se reconoce antes que un nombre de dos líneas. */
+@Composable
+fun SiglasAsignatura(nombre: String, modifier: Modifier = Modifier, tamano: Dp = 48.dp) {
+    val colores = colorDeAsignatura(nombre)
+    val siglas = Contenidos.siglas(nombre)
+    Box(
+        modifier = modifier
+            .size(tamano)
+            .clip(MaterialTheme.shapes.medium)
+            .background(colores.contenedor)
+            // El nombre entero va siempre al lado: que TalkBack no deletree las siglas.
+            .clearAndSetSemantics { },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = siglas,
+            style = if (siglas.length > 3 || tamano < 44.dp) {
+                MaterialTheme.typography.labelSmall
+            } else {
+                MaterialTheme.typography.titleSmall
+            },
+            fontWeight = FontWeight.Bold,
+            color = colores.contenido,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
+
+/** Una entrega en dos líneas: qué es, de qué asignatura y cuándo vence. */
+@Composable
+fun FilaEntrega(actividad: Actividad, ahora: Long, modifier: Modifier = Modifier, alPulsar: () -> Unit) {
+    val hecha = actividad.estado == EstadoActividad.ENTREGADA
+    FilaAgenda(
+        titulo = actividad.nombre,
+        detalle = cuando(actividad.fechaLimite, ahora),
+        urgente = !hecha && (actividad.fechaLimite ?: Long.MAX_VALUE) - ahora < UN_DIA,
+        modifier = modifier,
+        alPulsar = alPulsar,
+        delante = { SiglasAsignatura(actividad.curso, tamano = 40.dp) },
+        detras = if (hecha) {
+            {
+                Icon(
+                    Icons.Default.TaskAlt,
+                    contentDescription = "Entregada",
+                    tint = Tono.EXITO.colores().contenido,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        } else {
+            null
+        }
+    )
+}
+
+@Composable
+fun FilaExamen(examen: ExamenDeGrupo, modifier: Modifier = Modifier, alPulsar: () -> Unit) = FilaAgenda(
+    titulo = "Examen de " + examen.examen.asignatura,
+    detalle = listOfNotNull(
+        examen.examen.horaLocal?.let { "A las %02d:%02d".format(it.hour, it.minute) },
+        examen.grupo,
+        examen.examen.notas.takeIf { it.isNotBlank() }
+    ).joinToString(" · "),
+    urgente = false,
+    modifier = modifier,
+    alPulsar = alPulsar,
+    delante = { IconoTonal(Icons.Default.EditCalendar, Tono.PELIGRO) }
+)
+
+@Composable
+private fun FilaAgenda(
+    titulo: String,
+    detalle: String,
+    urgente: Boolean,
+    alPulsar: () -> Unit,
+    modifier: Modifier = Modifier,
+    delante: @Composable () -> Unit,
+    detras: (@Composable () -> Unit)? = null
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = alPulsar)
+            .padding(horizontal = Espacio.l, vertical = Espacio.m),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        delante()
+        Column(modifier = Modifier.weight(1f).padding(start = Espacio.m)) {
+            Text(
+                text = titulo,
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = detalle,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (urgente) Tono.AVISO.colores().contenido else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        detras?.invoke()
+    }
+}
+
+/** Los puntos de un día: rojo para los exámenes y el color de la asignatura para lo demás. */
+@Composable
+internal fun marcasDe(dia: DiaAgenda): MarcasDia? {
+    if (dia.vacio) return null
+    val examen = Tono.PELIGRO.colores().contenido
+    val porHacer = dia.porHacer
+    return MarcasDia(
+        colores = dia.examenes.map { examen } + porHacer.map { colorDeAsignatura(it.curso).contenido },
+        texto = listOfNotNull(
+            contar(dia.examenes, "un examen", "exámenes"),
+            contar(porHacer, "una entrega", "entregas"),
+            "todo entregado".takeIf { dia.examenes.isEmpty() && porHacer.isEmpty() }
+        ).joinToString(" y ")
+    )
+}
+
+private fun contar(cosas: List<Any>, una: String, varias: String): String? = when (cosas.size) {
+    0 -> null
+    1 -> una
+    else -> "${cosas.size} $varias"
+}
+
+private const val UN_DIA = 24 * 3600L

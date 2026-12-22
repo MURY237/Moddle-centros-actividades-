@@ -9,14 +9,21 @@ import java.util.Locale
 /** Para filtrar la lista de movimientos. */
 enum class CategoriaMovimiento(val etiqueta: String) {
     NOTAS("Notas"),
+    ANUNCIOS("Anuncios"),
+    MATERIAL("Material"),
     ACTIVIDADES("Actividades"),
     PLAZOS("Plazos"),
     ENTREGAS("Entregas")
 }
 
+/** En qué pestaña se ve lo que cuenta un movimiento. */
+enum class LugarMovimiento { NOTAS, TAREAS, ASIGNATURAS }
+
 /** Qué notificación merece cada movimiento: cada clase tiene su interruptor en Ajustes. */
 enum class ClaseAviso {
     NOTAS,
+    ANUNCIOS,
+    MATERIAL,
     NOVEDADES,
     OTROS,
 
@@ -40,6 +47,9 @@ enum class TipoMovimiento(
 
     /** Solo cuando cambia sin que cambie ninguna nota suelta: si no, va con ella. */
     TOTAL_CAMBIADO("Total del curso", CategoriaMovimiento.NOTAS, ClaseAviso.NINGUNO),
+    ANUNCIO("Anuncio", CategoriaMovimiento.ANUNCIOS, ClaseAviso.ANUNCIOS),
+    MATERIAL_NUEVO("Material nuevo", CategoriaMovimiento.MATERIAL, ClaseAviso.MATERIAL),
+    MATERIAL_ACTUALIZADO("Material actualizado", CategoriaMovimiento.MATERIAL, ClaseAviso.MATERIAL),
     ACTIVIDAD_NUEVA("Actividad nueva", CategoriaMovimiento.ACTIVIDADES, ClaseAviso.NOVEDADES),
     ACTIVIDAD_RETIRADA("Actividad retirada", CategoriaMovimiento.ACTIVIDADES, ClaseAviso.OTROS),
     PLAZO_CAMBIADO("Plazo cambiado", CategoriaMovimiento.PLAZOS, ClaseAviso.OTROS),
@@ -82,7 +92,12 @@ data class Movimiento(
     val claveNota: String? = null,
     val claveActividad: String? = null,
     /** La pone el registro al guardarlo. */
-    val id: String = ""
+    val id: String = "",
+    /** En qué asignatura, para anuncios y materiales: ahí es donde se abren. */
+    val idCurso: Long = 0,
+    val idAnuncio: Long = 0,
+    /** Una línea de contexto: el tema de un material o quién firma un anuncio. */
+    val contexto: String? = null
 ) {
     /**
      * Lo que lo identifica sin contar cuándo se vio: dos cargas a la vez (la de la pantalla y
@@ -92,18 +107,37 @@ data class Movimiento(
         get() = listOf(
             tipo.name, curso, nombre, notaAntes, notaDespues, fechaAntes, fechaDespues,
             comentario, cantidad
-        ).joinToString("|")
+        ).joinToString("|") + if (idAnuncio > 0) "|$idAnuncio" else ""
 
-    /** Se abre en Notas; si no, en Tareas. */
-    val enNotas: Boolean get() = tipo.categoria == CategoriaMovimiento.NOTAS
+    val lugar: LugarMovimiento
+        get() = when (tipo.categoria) {
+            CategoriaMovimiento.NOTAS -> LugarMovimiento.NOTAS
+            CategoriaMovimiento.ANUNCIOS, CategoriaMovimiento.MATERIAL -> LugarMovimiento.ASIGNATURAS
+            else -> LugarMovimiento.TAREAS
+        }
+
+    val enNotas: Boolean get() = lugar == LugarMovimiento.NOTAS
 
     /** La ficha que se abre al tocarlo; null si no hay una (varias juntas o ya retirada). */
     val claveDestino: String?
-        get() = if (enNotas) {
-            claveNota
-        } else {
-            claveActividad.takeIf { tipo != TipoMovimiento.ACTIVIDAD_RETIRADA }
+        get() = when (lugar) {
+            LugarMovimiento.NOTAS -> claveNota
+            LugarMovimiento.TAREAS -> claveActividad.takeIf { tipo != TipoMovimiento.ACTIVIDAD_RETIRADA }
+            LugarMovimiento.ASIGNATURAS -> ClaveAsignatura(idCurso, idAnuncio).texto.takeIf { idCurso > 0 }
         }
+}
+
+/** Adónde ir dentro de Asignaturas: una asignatura y, si acaso, uno de sus anuncios. */
+data class ClaveAsignatura(val idCurso: Long, val idAnuncio: Long = 0) {
+
+    val texto: String get() = if (idAnuncio > 0) "$idCurso/$idAnuncio" else idCurso.toString()
+
+    companion object {
+        fun leer(texto: String): ClaveAsignatura? {
+            val idCurso = texto.substringBefore('/').toLongOrNull()?.takeIf { it > 0 } ?: return null
+            return ClaveAsignatura(idCurso, texto.substringAfter('/', "").toLongOrNull() ?: 0)
+        }
+    }
 }
 
 /**
@@ -146,6 +180,13 @@ object TextosMovimiento {
             TipoMovimiento.TOTAL_CAMBIADO ->
                 "Total del curso: ${totalAntes.orEmpty()} → " + nota(totalDespues, notaMaxima)
 
+            TipoMovimiento.ANUNCIO -> "Anuncio: $nombre"
+            TipoMovimiento.MATERIAL_NUEVO ->
+                if (cantidad > 1) "$cantidad materiales nuevos" else "Material nuevo: $nombre"
+
+            TipoMovimiento.MATERIAL_ACTUALIZADO ->
+                if (cantidad > 1) "$cantidad materiales actualizados" else "Material actualizado: $nombre"
+
             TipoMovimiento.ACTIVIDAD_NUEVA ->
                 if (cantidad > 1) "$cantidad actividades nuevas" else "${nuevaDe(tipoActividad)}: $nombre"
 
@@ -169,6 +210,8 @@ object TextosMovimiento {
         when {
             tipo == TipoMovimiento.TOTAL_CAMBIADO || cantidad > 1 -> curso
             enNotas -> listOf(nombre, curso).filter { it.isNotBlank() }.joinToString(" · ")
+            lugar == LugarMovimiento.ASIGNATURAS ->
+                listOfNotNull(curso, contexto).filter { it.isNotBlank() }.joinToString(" · ")
             else -> curso
         }
     }
@@ -198,11 +241,14 @@ object TextosMovimiento {
 
                 TipoMovimiento.NOTA_RETIRADA -> notaAntes?.let { lineas += "Antes: $it" }
                 TipoMovimiento.TOTAL_CAMBIADO -> Unit
+                // El texto del anuncio va en el comentario, sin la palabra «Comentario».
+                TipoMovimiento.ANUNCIO -> comentario?.let { lineas += it }
+                TipoMovimiento.MATERIAL_NUEVO,
+                TipoMovimiento.MATERIAL_ACTUALIZADO -> lineas += enumerar(incluidas)
                 TipoMovimiento.ACTIVIDAD_NUEVA,
                 TipoMovimiento.ACTIVIDAD_RETIRADA ->
                     if (cantidad > 1) {
-                        lineas += incluidas.take(MAX_NOMBRES)
-                        if (incluidas.size > MAX_NOMBRES) lineas += "y ${incluidas.size - MAX_NOMBRES} más"
+                        lineas += enumerar(incluidas)
                     } else if (tipo == TipoMovimiento.ACTIVIDAD_NUEVA) {
                         lineas += "Plazo: " + fecha(fechaDespues, zona)
                     } else {
@@ -224,7 +270,7 @@ object TextosMovimiento {
                 TipoMovimiento.ENTREGA_REABIERTA ->
                     lineas += "Moodle ya no la da por entregada: reabierta o devuelta a borrador"
             }
-            if (!comentario.isNullOrBlank() && tipo != TipoMovimiento.NOTA_OCULTADA) {
+            if (!comentario.isNullOrBlank() && tipo != TipoMovimiento.NOTA_OCULTADA && tipo != TipoMovimiento.ANUNCIO) {
                 lineas += "Comentario: $comentario"
             }
             if (totalAntes != null && totalDespues != null && tipo != TipoMovimiento.TOTAL_CAMBIADO) {
@@ -232,6 +278,10 @@ object TextosMovimiento {
             }
             lineas
         }
+
+    private fun enumerar(nombres: List<String>): List<String> =
+        nombres.take(MAX_NOMBRES) +
+            if (nombres.size > MAX_NOMBRES) listOf("y ${nombres.size - MAX_NOMBRES} más") else emptyList()
 
     /** «8,50 / 10»; sin máximo, o si la nota es con palabras («Apto»), tal cual. */
     fun nota(valor: String?, maxima: Double?): String {

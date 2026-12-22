@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,9 +27,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.asir.moodleactividades.domain.Contenidos
 
 /** El desplegable de asignatura que filtra Tareas, Notas y NetAcad. */
 @Composable
@@ -75,6 +79,45 @@ fun SelectorAsignatura(
             asignaturas.forEach { asignatura ->
                 DropdownMenuItem(
                     text = { Text(asignatura) },
+                    onClick = {
+                        alElegir(asignatura)
+                        desplegado = false
+                    }
+                )
+            }
+        }
+    }
+}
+
+/** El mismo selector en un filtro de la fila: enseña las siglas, que con el nombre no cabría. */
+@Composable
+fun ChipAsignatura(asignaturas: List<String>, seleccionada: String?, alElegir: (String?) -> Unit) {
+    var desplegado by remember { mutableStateOf(false) }
+
+    Box {
+        FilterChip(
+            selected = seleccionada != null,
+            onClick = { desplegado = true },
+            label = { Text(seleccionada?.let { Contenidos.siglas(it) } ?: "Asignatura") },
+            trailingIcon = {
+                Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(18.dp))
+            },
+            modifier = Modifier.semantics {
+                contentDescription = "Asignatura: " + (seleccionada ?: "todas")
+            }
+        )
+        DropdownMenu(expanded = desplegado, onDismissRequest = { desplegado = false }) {
+            DropdownMenuItem(
+                text = { Text("Todas las asignaturas") },
+                onClick = {
+                    alElegir(null)
+                    desplegado = false
+                }
+            )
+            asignaturas.forEach { asignatura ->
+                DropdownMenuItem(
+                    text = { Text(asignatura) },
+                    leadingIcon = { SiglasAsignatura(asignatura, tamano = 32.dp) },
                     onClick = {
                         alElegir(asignatura)
                         desplegado = false

@@ -69,7 +69,10 @@ data class EstadoEntregaDto(
 @Serializable
 data class FeedbackDto(
     val gradefordisplay: String = "",
-    val grade: NotaEntregaDto? = null
+    val grade: NotaEntregaDto? = null,
+    val gradeddate: Long = 0,
+    /** Lo que devuelve el profesor: comentarios, ficheros y el PDF anotado. */
+    val plugins: List<PluginEntregaDto> = emptyList()
 )
 
 @Serializable
@@ -82,14 +85,42 @@ data class UltimoIntentoDto(
     val submission: EntregaDto? = null,
     val teamsubmission: EntregaDto? = null,
     val graded: Boolean = false,
-    val submissionsenabled: Boolean = true
+    val submissionsenabled: Boolean = true,
+    /** Hasta cuándo puede entregar este alumno, si el profesor le ha dado una prórroga. */
+    val extensionduedate: Long? = null
 )
 
 @Serializable
 data class EntregaDto(
     val status: String = "new",
     val gradingstatus: String = "",
-    val timemodified: Long = 0
+    val timemodified: Long = 0,
+    /** Empieza en 0. */
+    val attemptnumber: Int = 0,
+    val plugins: List<PluginEntregaDto> = emptyList()
+)
+
+/**
+ * Cada forma de entregar o de corregir es un complemento con sus ficheros y sus textos: «file»
+ * y «onlinetext» al entregar; «comments», «file» y «editpdf» al corregir.
+ */
+@Serializable
+data class PluginEntregaDto(
+    val type: String = "",
+    val fileareas: List<ZonaFicherosDto> = emptyList(),
+    val editorfields: List<CampoTextoDto> = emptyList()
+)
+
+@Serializable
+data class ZonaFicherosDto(
+    val area: String = "",
+    val files: List<ArchivoDto> = emptyList()
+)
+
+@Serializable
+data class CampoTextoDto(
+    val name: String = "",
+    val text: String = ""
 )
 
 @Serializable
@@ -185,10 +216,14 @@ data class CuestionarioDto(
     /** Cuándo se cierra; cero si no tiene cierre. */
     val timeclose: Long = 0,
     /** La nota máxima del cuestionario (sobre 10, sobre 2…). */
-    val grade: Double = 0.0
+    val grade: Double = 0.0,
+    /** En segundos; cero si no tiene. */
+    val timelimit: Long = 0,
+    /** Cuántas veces se puede hacer; cero si no hay límite. */
+    val attempts: Int = 0
 )
 
-/** mod_quiz_get_user_attempts: solo interesa en qué estado está cada intento. */
+/** mod_quiz_get_user_attempts: en qué estado está cada intento y cuándo se hizo. */
 @Serializable
 data class IntentosCuestionarioDto(
     val attempts: List<IntentoCuestionarioDto> = emptyList()
@@ -197,7 +232,12 @@ data class IntentosCuestionarioDto(
 @Serializable
 data class IntentoCuestionarioDto(
     /** «inprogress», «overdue», «finished» o «abandoned». */
-    val state: String = ""
+    val state: String = "",
+    /** Empieza en 1. */
+    val attempt: Int = 0,
+    val timestart: Long = 0,
+    /** Cero si no se ha terminado. */
+    val timefinish: Long = 0
 )
 
 /** mod_quiz_get_user_best_grade: la nota que cuenta, según como califique el cuestionario. */

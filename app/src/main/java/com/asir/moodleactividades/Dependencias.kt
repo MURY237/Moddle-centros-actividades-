@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModelProvider
 import com.asir.moodleactividades.data.ActividadesRepository
 import com.asir.moodleactividades.data.AjustesNotas
 import com.asir.moodleactividades.data.AlmacenBus
+import com.asir.moodleactividades.data.AlmacenContenidos
 import com.asir.moodleactividades.data.AlmacenFaltas
 import com.asir.moodleactividades.data.AlmacenDiasCompletos
 import com.asir.moodleactividades.data.AlmacenHorario
@@ -21,12 +22,15 @@ import com.asir.moodleactividades.data.EntregasManuales
 import com.asir.moodleactividades.data.HistorialAvisos
 import com.asir.moodleactividades.data.PreferenciasAvisos
 import com.asir.moodleactividades.data.RegistroMovimientos
+import com.asir.moodleactividades.data.RepositorioContenidos
 import com.asir.moodleactividades.data.SesionNetacad
 import com.asir.moodleactividades.data.SesionSeneca
 import com.asir.moodleactividades.data.SesionStore
+import com.asir.moodleactividades.data.grupos.AlmacenExamenes
 import com.asir.moodleactividades.data.grupos.ClienteSupabase
 import com.asir.moodleactividades.data.grupos.ConfigSupabase
 import com.asir.moodleactividades.data.grupos.GuardaSesionPrefs
+import com.asir.moodleactividades.data.grupos.RepositorioExamenes
 import com.asir.moodleactividades.data.grupos.RepositorioGrupos
 import com.asir.moodleactividades.data.grupos.VistosGrupos
 import com.asir.moodleactividades.notificaciones.AvisadorMovimientos
@@ -35,12 +39,14 @@ import com.asir.moodleactividades.notificaciones.Empuje
 import com.asir.moodleactividades.notificaciones.RecordatoriosWorker
 import com.asir.moodleactividades.ui.actividades.ActividadesViewModel
 import com.asir.moodleactividades.ui.ajustes.AjustesViewModel
+import com.asir.moodleactividades.ui.asignaturas.AsignaturasViewModel
 import com.asir.moodleactividades.ui.asistencia.AsistenciaViewModel
 import com.asir.moodleactividades.ui.avisos.AvisosViewModel
 import com.asir.moodleactividades.ui.bus.BusViewModel
 import com.asir.moodleactividades.ui.faltas.FaltasViewModel
 import com.asir.moodleactividades.ui.grupos.GruposViewModel
 import com.asir.moodleactividades.ui.horario.HorarioViewModel
+import com.asir.moodleactividades.ui.inicio.InicioViewModel
 import com.asir.moodleactividades.ui.login.LoginViewModel
 import com.asir.moodleactividades.ui.netacad.NetacadViewModel
 import com.asir.moodleactividades.ui.notas.NotasViewModel
@@ -73,6 +79,10 @@ class Dependencias(contexto: Context) {
             AvisadorMovimientos(app)
         )
     }
+    private val almacenContenidos by lazy { AlmacenContenidos(app) }
+
+    /** Temas, materiales y anuncios de las asignaturas. */
+    val contenidos by lazy { RepositorioContenidos(SesionStore(app), almacenContenidos, AvisadorMovimientos(app)) }
     val conectividad by lazy { Conectividad(app) }
     val historial by lazy { HistorialAvisos(app) }
     val movimientos by lazy { RegistroMovimientos(app) }
@@ -91,6 +101,11 @@ class Dependencias(contexto: Context) {
     /** Este móvil ya tiene identidad en los grupos: si no, no está en ninguno. */
     fun hayIdentidadGrupos(): Boolean = GuardaSesionPrefs(app).leer() != null
 
+    private val almacenExamenes by lazy { AlmacenExamenes(app) }
+
+    /** Los exámenes de los grupos, para Inicio, el calendario y el widget. */
+    val examenes by lazy { RepositorioExamenes(repositorioGrupos, almacenExamenes, ::hayIdentidadGrupos) }
+
     // ------------------------------------------------------------------ ViewModels
 
     fun login() = LoginViewModel(repositorio)
@@ -101,6 +116,7 @@ class Dependencias(contexto: Context) {
         EntregasManuales(app)
     )
     fun notas() = NotasViewModel(repositorio, conectividad, AjustesNotas(app))
+    fun asignaturas() = AsignaturasViewModel(contenidos, conectividad, DescargaAdjuntos(app, repositorio))
     fun asistencia() = AsistenciaViewModel(repositorio)
     fun avisos() = AvisosViewModel(historial, movimientos)
     fun ajustes() = AjustesViewModel(PreferenciasAvisos(app))
@@ -117,9 +133,10 @@ class Dependencias(contexto: Context) {
         historial,
         CredencialesCifradas(app, CredencialesCifradas.NETACAD)
     )
-    fun grupos() = GruposViewModel(repositorioGrupos, VistosGrupos(app)) {
+    fun grupos() = GruposViewModel(repositorioGrupos, VistosGrupos(app), almacenExamenes) {
         Empuje.registrar(app, this)
     }
+    fun inicio() = InicioViewModel(examenes)
     fun horario() = HorarioViewModel(AlmacenHorario(app))
 
     /** El papel de la parada va en otro almacén: es un documento distinto del horario de clase. */
@@ -144,6 +161,7 @@ class Dependencias(contexto: Context) {
         EntregasManuales(app).borrar()
         historial.borrar()
         movimientos.borrar()
+        almacenContenidos.borrar()
         AvisosEnviados(app).borrarTodo()
         runCatching { NotificationManagerCompat.from(app).cancelAll() }
     }

@@ -21,6 +21,7 @@ import com.asir.moodleactividades.domain.Actividad
 import com.asir.moodleactividades.domain.ClaseAviso
 import com.asir.moodleactividades.domain.Examen
 import com.asir.moodleactividades.domain.Grupo
+import com.asir.moodleactividades.domain.LugarMovimiento
 import com.asir.moodleactividades.domain.Movimiento
 import com.asir.moodleactividades.domain.NovedadesGrupo
 import com.asir.moodleactividades.domain.TextosMovimiento
@@ -37,6 +38,8 @@ object Recordatorios {
      * canal no se puede subir una vez creado, así que es un canal nuevo y el antiguo se borra.
      */
     const val CANAL_NOTAS = "notas_publicadas"
+    const val CANAL_ANUNCIOS = "anuncios"
+    const val CANAL_MATERIAL = "material"
     const val CANAL_MOVIMIENTOS = "movimientos"
     const val CANAL_GRUPOS = "grupos"
     private const val CANAL_NOTAS_ANTIGUO = "notas"
@@ -65,6 +68,20 @@ object Recordatorios {
             ).apply { description = "Notas nuevas, corregidas o publicadas y comentarios del profesor" }
         )
         runCatching { gestor.deleteNotificationChannel(CANAL_NOTAS_ANTIGUO) }
+        gestor.createNotificationChannel(
+            NotificationChannel(
+                CANAL_ANUNCIOS,
+                "Anuncios del profesorado",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply { description = "Lo que se publica en el foro de avisos de cada asignatura" }
+        )
+        gestor.createNotificationChannel(
+            NotificationChannel(
+                CANAL_MATERIAL,
+                "Apuntes y materiales",
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply { description = "Materiales nuevos o actualizados en tus asignaturas" }
+        )
         gestor.createNotificationChannel(
             NotificationChannel(
                 CANAL_MOVIMIENTOS,
@@ -116,6 +133,8 @@ object Recordatorios {
 
     private fun canalDe(clase: ClaseAviso, ajustes: AjustesAvisos): String? = when (clase) {
         ClaseAviso.NOTAS -> CANAL_NOTAS.takeIf { ajustes.avisarNotas }
+        ClaseAviso.ANUNCIOS -> CANAL_ANUNCIOS.takeIf { ajustes.avisarAnuncios }
+        ClaseAviso.MATERIAL -> CANAL_MATERIAL.takeIf { ajustes.avisarMaterial }
         ClaseAviso.NOVEDADES -> CANAL_NOVEDADES.takeIf { ajustes.avisarNuevas }
         ClaseAviso.OTROS -> CANAL_MOVIMIENTOS.takeIf { ajustes.avisarCambios }
         ClaseAviso.NINGUNO -> null
@@ -124,7 +143,11 @@ object Recordatorios {
     private fun avisarEnGrupo(contexto: Context, canal: String, movimientos: List<Movimiento>) {
         val grupo = "$PREFIJO_GRUPO.$canal"
         val varios = movimientos.size > 1
-        val prioridad = if (canal == CANAL_NOTAS) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT
+        val prioridad = if (canal == CANAL_NOTAS || canal == CANAL_ANUNCIOS) {
+            NotificationCompat.PRIORITY_HIGH
+        } else {
+            NotificationCompat.PRIORITY_DEFAULT
+        }
 
         movimientos.forEach { movimiento ->
             val id = idDe(movimiento)
@@ -161,7 +184,7 @@ object Recordatorios {
                 .setGroup(grupo)
                 .setGroupSummary(true)
                 .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_SUMMARY)
-                .setContentIntent(abrir(contexto, "AVISOS", CODIGO_RESUMEN + canal.length)),
+                .setContentIntent(abrir(contexto, "AVISOS", "resumen|$canal".hashCode())),
             canal,
             ID_RESUMEN
         )
@@ -172,28 +195,52 @@ object Recordatorios {
      * notificación anterior en vez de sumarse. De una actividad, uno por tipo: que cambie el
      * plazo y que se reabra la entrega son dos cosas distintas.
      */
-    private fun idDe(movimiento: Movimiento): Int =
-        if (movimiento.enNotas && movimiento.claveNota != null) {
-            "nota|${movimiento.claveNota}".hashCode()
-        } else {
-            "${movimiento.tipo.name}|${movimiento.claveActividad ?: movimiento.curso}".hashCode()
-        }
+    private fun idDe(movimiento: Movimiento): Int = when {
+        movimiento.enNotas && movimiento.claveNota != null -> "nota|${movimiento.claveNota}"
+        movimiento.idAnuncio > 0 -> "anuncio|${movimiento.idAnuncio}"
+        // Un material no tiene clave: lo distinguen la asignatura y el nombre.
+        movimiento.lugar == LugarMovimiento.ASIGNATURAS ->
+            "${movimiento.tipo.name}|${movimiento.idCurso}|${movimiento.nombre}"
 
-    /** Una nota abre Notas; lo retirado ya no está en Tareas y se ve en Movimientos. */
+        else -> "${movimiento.tipo.name}|${movimiento.claveActividad ?: movimiento.curso}"
+    }.hashCode()
+
+    /** A la pestaña de lo que cuenta; lo retirado ya no está en Tareas y se ve en Movimientos. */
     private fun seccionDe(movimiento: Movimiento): String = when {
-        movimiento.enNotas -> "NOTAS"
         movimiento.tipo == TipoMovimiento.ACTIVIDAD_RETIRADA -> "AVISOS"
-        else -> "ACTIVIDADES"
+        else -> when (movimiento.lugar) {
+            LugarMovimiento.NOTAS -> "NOTAS"
+            LugarMovimiento.TAREAS -> "ACTIVIDADES"
+            LugarMovimiento.ASIGNATURAS -> "ASIGNATURAS"
+        }
     }
 
     private fun resumenDe(canal: String, movimientos: List<Movimiento>): String = when (canal) {
         CANAL_NOTAS -> "${movimientos.size} novedades en tus notas"
+        CANAL_ANUNCIOS -> "${movimientos.size} anuncios del profesorado"
+        CANAL_MATERIAL -> "${movimientos.sumOf { it.cantidad }} novedades en tus apuntes"
         CANAL_NOVEDADES -> "${movimientos.sumOf { it.cantidad }} actividades nuevas"
         else -> "${movimientos.size} cambios en Moodle"
     }
 
     private fun lineaDe(movimiento: Movimiento): String =
         TextosMovimiento.titulo(movimiento) + " · " + if (movimiento.enNotas) movimiento.nombre else movimiento.curso
+
+    /** Sin esto, los avisos dejaban de llegar y el alumno no sabía por qué. */
+    fun avisarDeSesionCaducada(contexto: Context) {
+        if (!puedeNotificar(contexto)) return
+        val texto = "Moodle ha cerrado tu sesión. Entra otra vez para seguir recibiendo avisos de notas y tareas."
+        mostrar(
+            contexto,
+            NotificationCompat.Builder(contexto, CANAL_MOVIMIENTOS)
+                .setContentTitle("Vuelve a iniciar sesión")
+                .setContentText(texto)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(texto))
+                .setContentIntent(abrir(contexto, "ACTIVIDADES", "sesion".hashCode())),
+            CANAL_MOVIMIENTOS,
+            "sesion".hashCode()
+        )
+    }
 
     /**
      * Una notificación por grupo con lo que ha llegado desde que se abrió por última vez
@@ -311,7 +358,6 @@ object Recordatorios {
 
     /** Lejos de los ordinales de [TipoAviso], que también son códigos de PendingIntent. */
     private const val CODIGO_GRUPOS = 100
-    private const val CODIGO_RESUMEN = 200
 
     /** El resumen de cada grupo; la etiqueta es el canal, así que no choca entre canales. */
     private const val ID_RESUMEN = 0

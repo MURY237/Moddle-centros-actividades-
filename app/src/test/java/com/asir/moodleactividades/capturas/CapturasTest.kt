@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.asir.moodleactividades.data.AjustesAvisos
@@ -26,11 +27,15 @@ import com.asir.moodleactividades.domain.SondeoAsistencia
 import com.asir.moodleactividades.ui.acercade.AcercaDeScreen
 import com.asir.moodleactividades.ui.actividades.AccionesTareas
 import com.asir.moodleactividades.ui.actividades.ActividadesUiState
-import com.asir.moodleactividades.ui.actividades.DescargaUi
 import com.asir.moodleactividades.ui.actividades.DetalleActividadContenido
-import com.asir.moodleactividades.ui.actividades.EstadoDescarga
 import com.asir.moodleactividades.ui.actividades.TareasContenido
+import com.asir.moodleactividades.ui.actividades.VistaTareas
 import com.asir.moodleactividades.ui.actualizacion.ActualizacionUiState
+import com.asir.moodleactividades.ui.asignaturas.AccionesAsignaturas
+import com.asir.moodleactividades.ui.asignaturas.AnuncioContenido
+import com.asir.moodleactividades.ui.asignaturas.AsignaturasContenido
+import com.asir.moodleactividades.ui.asignaturas.ResumenAsignatura
+import com.asir.moodleactividades.ui.asignaturas.VistaAsignatura
 import com.asir.moodleactividades.ui.asistencia.AsistenciaUiState
 import com.asir.moodleactividades.ui.avisos.AccionesAvisos
 import com.asir.moodleactividades.ui.avisos.AvisosContenido
@@ -39,7 +44,9 @@ import com.asir.moodleactividades.ui.bus.BusContenido
 import com.asir.moodleactividades.ui.componentes.Aviso
 import com.asir.moodleactividades.ui.componentes.BarraProgreso
 import com.asir.moodleactividades.ui.componentes.CabeceraPantalla
+import com.asir.moodleactividades.ui.componentes.DescargaUi
 import com.asir.moodleactividades.ui.componentes.Espacio
+import com.asir.moodleactividades.ui.componentes.EstadoDescarga
 import com.asir.moodleactividades.ui.componentes.EstadoVacio
 import com.asir.moodleactividades.ui.componentes.EtiquetaEstado
 import com.asir.moodleactividades.ui.componentes.FranjaResumen
@@ -56,17 +63,27 @@ import com.asir.moodleactividades.ui.horario.AccionesHorario
 import com.asir.moodleactividades.ui.horario.HorarioContenido
 import com.asir.moodleactividades.ui.horario.HorarioUiState
 import com.asir.moodleactividades.ui.horario.VistaHorario
+import com.asir.moodleactividades.ui.inicio.AccionesInicio
+import com.asir.moodleactividades.ui.inicio.InicioContenido
+import com.asir.moodleactividades.ui.inicio.InicioUiState
 import com.asir.moodleactividades.ui.login.AccionesLogin
 import com.asir.moodleactividades.ui.login.LoginContenido
 import com.asir.moodleactividades.ui.login.LoginUiState
+import com.asir.moodleactividades.ui.mas.AccionesMas
+import com.asir.moodleactividades.ui.mas.MasContenido
+import com.asir.moodleactividades.ui.mas.MasUiState
+import com.asir.moodleactividades.ui.navegacion.BarraNavegacion
+import com.asir.moodleactividades.ui.navegacion.Seccion
 import com.asir.moodleactividades.ui.netacad.AccionesNetacad
 import com.asir.moodleactividades.ui.netacad.NetacadContenido
 import com.asir.moodleactividades.ui.netacad.NetacadUiState
 import com.asir.moodleactividades.ui.notas.AccionesNotas
 import com.asir.moodleactividades.ui.notas.DetalleNotaContenido
 import com.asir.moodleactividades.ui.notas.NotasContenido
+import com.asir.moodleactividades.ui.theme.LocalColoresAsignatura
 import com.asir.moodleactividades.ui.theme.MoodleActividadesTheme
 import com.asir.moodleactividades.ui.theme.Tono
+import com.asir.moodleactividades.ui.theme.repartoDeColores
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assume
@@ -98,32 +115,87 @@ class CapturasTest {
 
     @Test fun catalogoOscuro() = capturar("00-catalogo-oscuro", oscuro = true) { Catalogo() }
 
-    @Test fun tareas() = capturar("10-tareas") {
-        TareasContenido(Muestras.tareas, ActualizacionUiState(), AccionesTareas())
-    }
+    @Test fun inicio() = capturar("01-inicio", alto = 1700) { Inicio() }
 
-    @Test fun tareasOscuro() = capturar("10-tareas-oscuro", oscuro = true) {
-        TareasContenido(Muestras.tareas, ActualizacionUiState(), AccionesTareas())
-    }
+    @Test fun inicioOscuro() = capturar("01-inicio-oscuro", oscuro = true, alto = 1700) { Inicio() }
 
-    @Test fun tareasConAvisos() = capturar("11-tareas-avisos") {
-        TareasContenido(
-            Muestras.tareas.copy(
-                datosDeCache = true,
-                error = "No hay conexión con el centro.",
-                momentoDatos = Muestras.ahora - 3 * Muestras.HORA
-            ),
-            ActualizacionUiState(disponible = Actualizacion("1.60", "", "")),
-            AccionesTareas()
+    @Test fun inicioLetraGrande() = capturar("02-inicio-letra-grande", alto = 2100, letra = 1.5f) { Inicio() }
+
+    @Test fun inicioSinNada() = capturar("03-inicio-al-dia") {
+        InicioContenido(
+            InicioUiState(nombre = "Lucía", hayDatos = true, momento = Muestras.ahora),
+            AccionesInicio(), ahora = Muestras.ahora
         )
     }
+
+    @Test fun inicioSinConexion() = capturar("03-inicio-sin-conexion", alto = 1300) {
+        InicioContenido(
+            Muestras.inicio.copy(
+                error = "Tu móvil no tiene conexión a internet.",
+                momento = Muestras.ahora - 3 * Muestras.HORA,
+                actualizacion = ActualizacionUiState(disponible = Actualizacion("3.1", "", ""))
+            ),
+            AccionesInicio(), ahora = Muestras.ahora
+        )
+    }
+
+    @Test fun mas() = capturar("04-mas", alto = 1050) { Mas() }
+
+    @Test fun masOscuro() = capturar("04-mas-oscuro", oscuro = true, alto = 1050) { Mas() }
+
+    @Test fun barra() = capturar("05-barra-letra-grande", alto = 420, letra = 1.5f) {
+        Column {
+            BarraNavegacion(Seccion.INICIO, mapOf(Seccion.INICIO to 7, Seccion.ASIGNATURAS to 120)) {}
+            BarraNavegacion(Seccion.ASIGNATURAS, emptyMap()) {}
+        }
+    }
+
+    @Test fun tareas() = capturar("10-tareas", alto = 1250) { Tareas() }
+
+    @Test fun tareasOscuro() = capturar("10-tareas-oscuro", oscuro = true, alto = 1250) { Tareas() }
+
+    @Test fun tareasTodas() = capturar("10-tareas-todas", alto = 1700) {
+        TareasContenido(Muestras.tareasTodas, AccionesTareas(), ahora = Muestras.ahora)
+    }
+
+    @Test fun tareasCalendario() = capturar("11-tareas-calendario", alto = 1300) { TareasEnCalendario() }
+
+    @Test fun tareasCalendarioOscuro() = capturar("11-tareas-calendario-oscuro", oscuro = true, alto = 1300) { TareasEnCalendario() }
 
     @Test fun tareasError() = capturar("12-tareas-error") {
-        TareasContenido(
-            ActividadesUiState(error = "El servidor de Moodle no responde."),
-            ActualizacionUiState(),
-            AccionesTareas()
+        TareasContenido(ActividadesUiState(error = "El servidor de Moodle no responde."), AccionesTareas())
+    }
+
+    @Test fun asignaturas() = capturar("06-asignaturas", alto = 1250) { Asignaturas() }
+
+    @Test fun asignaturasOscuro() = capturar("06-asignaturas-oscuro", oscuro = true, alto = 1250) { Asignaturas() }
+
+    @Test fun asignaturaAbierta() = capturar("07-asignatura", alto = 1250) {
+        AsignaturasContenido(
+            Muestras.asignaturaAbierta.copy(desplegados = mapOf(2L to true)),
+            Muestras.nombresDeAsignaturas.associateWith { ResumenAsignatura(2, "7,35") },
+            AccionesAsignaturas(), ahora = Muestras.ahora
         )
+    }
+
+    @Test fun asignaturaAnuncios() = capturar("08-asignatura-anuncios") {
+        AsignaturasContenido(
+            Muestras.asignaturaAbierta.copy(vista = VistaAsignatura.ANUNCIOS), emptyMap(), AccionesAsignaturas(), ahora = Muestras.ahora
+        )
+    }
+
+    @Test fun anuncio() = capturar("09-anuncio") {
+        Surface(color = MaterialTheme.colorScheme.surface) { AnuncioContenido(Muestras.anuncio) }
+    }
+
+    @Test fun detalleCorregida() = capturar("13-detalle-corregida", alto = 1300) {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            DetalleActividadContenido(
+                actividad = Muestras.actividades.first { it.id == 9L },
+                descargas = emptyMap(),
+                entrega = Muestras.entregaCorregida
+            )
+        }
     }
 
     @Test fun detalle() = capturar("13-detalle") {
@@ -264,30 +336,57 @@ class CapturasTest {
 
 /**
  * Pinta [contenido] con el tema de la app en `build/capturas/<nombre>.png`. Con [alto] la
- * pantalla se alarga para que quepa entera una que se desplaza.
+ * pantalla se alarga para que quepa entera una que se desplaza; con [letra], como la ve quien
+ * tiene puesta la letra grande del sistema.
  */
-fun capturar(nombre: String, oscuro: Boolean = false, alto: Int? = null, contenido: @Composable () -> Unit) {
+fun capturar(nombre: String, oscuro: Boolean = false, alto: Int? = null, letra: Float? = null, contenido: @Composable () -> Unit) {
     if (alto != null) RuntimeEnvironment.setQualifiers("+h${alto}dp")
+    if (letra != null) RuntimeEnvironment.setFontScale(letra)
     captureRoboImage("build/capturas/$nombre.png") {
         MoodleActividadesTheme(oscuro = oscuro) {
-            Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                contenido()
+            CompositionLocalProvider(LocalColoresAsignatura provides repartoDeColores(Muestras.nombresDeAsignaturas)) {
+                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    contenido()
+                }
             }
         }
     }
 }
 
 @Composable
+private fun Inicio() = InicioContenido(Muestras.inicio, AccionesInicio(), ahora = Muestras.ahora)
+
+@Composable
+private fun Mas() = MasContenido(
+    MasUiState("Lucía Fernández García", "IES de Ejemplo · Moodle Centros", "3.0", sinLeer = 4, sitio = "https://moodle.ejemplo.es/"),
+    AccionesMas()
+)
+
+@Composable
+private fun Tareas() = TareasContenido(Muestras.tareas, AccionesTareas(), examenes = Muestras.examenes, ahora = Muestras.ahora)
+
+@Composable
+private fun TareasEnCalendario() = TareasContenido(
+    Muestras.tareas.copy(vista = VistaTareas.CALENDARIO), AccionesTareas(), examenes = Muestras.examenes, ahora = Muestras.ahora
+)
+
+@Composable
+private fun Asignaturas() = AsignaturasContenido(
+    Muestras.asignaturas,
+    mapOf(
+        "Planificación y Administración de Redes" to ResumenAsignatura(2, "7,35"),
+        "Administración de Sistemas Operativos" to ResumenAsignatura(1, null),
+        "Gestión de Bases de Datos" to ResumenAsignatura(0, "6,10")
+    ),
+    AccionesAsignaturas(), ahora = Muestras.ahora
+)
+
+@Composable
 private fun Ajustes() {
     AcercaDeScreen(
         ajustes = AjustesAvisos(),
         puedeNotificar = false,
-        alCambiarEntregas = {},
-        alCambiarNuevas = {},
-        alCambiarNotas = {},
-        alCambiarAntelacion = {},
-        alCambiarFrecuencia = {},
-        alCambiarHora = {},
+        alCambiarAjustes = {},
         asistencia = AsistenciaUiState(
             sondeo = SondeoAsistencia("moodle.ejemplo.es", "4.1.9", 412, emptyList())
         ),

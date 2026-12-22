@@ -95,11 +95,12 @@ data class AccionesGrupos(
     val salir: () -> Unit = {},
     val eliminar: () -> Unit = {},
     val avisar: (String) -> Unit = {},
-    val descartarIdentidadRenovada: () -> Unit = {}
+    val descartarIdentidadRenovada: () -> Unit = {},
+    val volver: () -> Unit = {}
 )
 
 @Composable
-fun GruposScreen(viewModel: GruposViewModel, modifier: Modifier = Modifier) {
+fun GruposScreen(viewModel: GruposViewModel, alVolver: () -> Unit, modifier: Modifier = Modifier) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
     val avisos = remember { SnackbarHostState() }
 
@@ -149,7 +150,8 @@ fun GruposScreen(viewModel: GruposViewModel, modifier: Modifier = Modifier) {
                 salir = viewModel::salir,
                 eliminar = viewModel::eliminar,
                 avisar = viewModel::avisar,
-                descartarIdentidadRenovada = viewModel::descartarIdentidadRenovada
+                descartarIdentidadRenovada = viewModel::descartarIdentidadRenovada,
+                volver = alVolver
             )
         )
         SnackbarHost(avisos, modifier = Modifier.align(Alignment.BottomCenter))
@@ -190,7 +192,8 @@ private fun ListaGrupos(estado: GruposUiState, acciones: AccionesGrupos, modifie
                 0 -> "Chat y exámenes con tu clase"
                 1 -> "1 grupo"
                 else -> "${estado.grupos.size} grupos"
-            }
+            },
+            alVolver = acciones.volver
         ) {
             if (estado.configurado) {
                 if (estado.cargando) {

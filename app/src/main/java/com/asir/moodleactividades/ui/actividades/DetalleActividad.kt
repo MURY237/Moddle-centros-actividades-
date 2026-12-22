@@ -1,12 +1,10 @@
 package com.asir.moodleactividades.ui.actividades
 
-import android.text.method.LinkMovementMethod
-import android.widget.TextView
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,28 +12,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.filled.AttachFile
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.InsertDriveFile
-import androidx.compose.material.icons.filled.PictureAsPdf
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.TableChart
+import androidx.compose.material.icons.filled.EditCalendar
 import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -45,57 +30,59 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.text.HtmlCompat
 import com.asir.moodleactividades.domain.Actividad
 import com.asir.moodleactividades.domain.Adjunto
 import com.asir.moodleactividades.domain.Aprobado
+import com.asir.moodleactividades.domain.DetalleEntrega
 import com.asir.moodleactividades.domain.EstadoActividad
+import com.asir.moodleactividades.domain.IntentoCuestionario
+import com.asir.moodleactividades.domain.ListaTareas
+import com.asir.moodleactividades.domain.TipoActividad
+import com.asir.moodleactividades.ui.componentes.DescargaUi
+import com.asir.moodleactividades.ui.componentes.DivisorFila
 import com.asir.moodleactividades.ui.componentes.Espacio
 import com.asir.moodleactividades.ui.componentes.EtiquetaEstado
-import com.asir.moodleactividades.ui.componentes.IconoTonal
+import com.asir.moodleactividades.ui.componentes.FilaFichero
+import com.asir.moodleactividades.ui.componentes.SiglasAsignatura
 import com.asir.moodleactividades.ui.componentes.Tarjeta
+import com.asir.moodleactividades.ui.componentes.TextoHtml
 import com.asir.moodleactividades.ui.componentes.TituloSeccion
 import com.asir.moodleactividades.ui.componentes.tono
-import com.asir.moodleactividades.ui.theme.Tono
 import com.asir.moodleactividades.ui.formatearFecha
 import com.asir.moodleactividades.ui.textoRelativo
+import com.asir.moodleactividades.ui.theme.Tono
+import com.asir.moodleactividades.ui.theme.colores
 import java.io.File
-import java.util.Locale
+
+/** Lo que se puede hacer desde la ficha. Todo con valor por defecto, para las capturas. */
+data class AccionesFicha(
+    val descargar: (Adjunto) -> Unit = {},
+    val abrirArchivo: (Adjunto, File) -> Unit = { _, _ -> },
+    val compartirArchivo: (Adjunto, File) -> Unit = { _, _ -> },
+    /** Un fichero enlazado dentro de un texto: se baja y se abre. */
+    val abrirFichero: (Adjunto) -> Unit = {},
+    val abrirEnMoodle: () -> Unit = {},
+    val marcarEntregada: (Boolean) -> Unit = {},
+    val alCalendario: () -> Unit = {}
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HojaDetalleActividad(
     actividad: Actividad,
+    entrega: EntregaUi,
     descargas: Map<String, DescargaUi>,
-    alCerrar: () -> Unit,
-    alDescargar: (Adjunto) -> Unit,
-    alAbrirArchivo: (Adjunto, File) -> Unit,
-    alCompartirArchivo: (Adjunto, File) -> Unit,
-    alAbrirEnMoodle: () -> Unit,
-    alMarcarEntregada: (Boolean) -> Unit
+    acciones: AccionesFicha,
+    alCerrar: () -> Unit
 ) {
-    val estadoHoja = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
     ModalBottomSheet(
         onDismissRequest = alCerrar,
-        sheetState = estadoHoja,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface
     ) {
-        DetalleActividadContenido(
-            actividad = actividad,
-            descargas = descargas,
-            alDescargar = alDescargar,
-            alAbrirArchivo = alAbrirArchivo,
-            alCompartirArchivo = alCompartirArchivo,
-            alAbrirEnMoodle = alAbrirEnMoodle,
-            alMarcarEntregada = alMarcarEntregada
-        )
+        DetalleActividadContenido(actividad, descargas, entrega, acciones)
     }
 }
 
@@ -104,118 +91,261 @@ fun HojaDetalleActividad(
 fun DetalleActividadContenido(
     actividad: Actividad,
     descargas: Map<String, DescargaUi>,
-    alDescargar: (Adjunto) -> Unit = {},
-    alAbrirArchivo: (Adjunto, File) -> Unit = { _, _ -> },
-    alCompartirArchivo: (Adjunto, File) -> Unit = { _, _ -> },
-    alAbrirEnMoodle: () -> Unit = {},
-    alMarcarEntregada: (Boolean) -> Unit = {}
+    entrega: EntregaUi = EntregaUi(),
+    acciones: AccionesFicha = AccionesFicha(),
+    ahora: Long = System.currentTimeMillis() / 1000
 ) {
-    run {
-        // La hoja no desplaza su contenido por sí sola: un enunciado largo con adjuntos se
-        // saldría de la pantalla y el botón de Moodle quedaría fuera de alcance.
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = Espacio.xl)
-                .padding(bottom = Espacio.xxl)
-        ) {
-            CabeceraDetalle(actividad)
+    // La hoja no desplaza su contenido por sí sola: un enunciado largo con adjuntos se
+    // saldría de la pantalla y el botón de Moodle quedaría fuera de alcance.
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = Espacio.xl)
+            .padding(bottom = Espacio.xxl)
+    ) {
+        Cabecera(actividad, ahora)
+        Fechas(actividad, ahora)
 
-            Spacer(Modifier.height(Espacio.l))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Spacer(Modifier.height(Espacio.l))
+        // Lo del profesor va antes que el enunciado: si hay corrección, a eso se viene.
+        entrega.detalle?.let { detalle ->
+            Correccion(detalle, descargas, acciones)
+            Entregado(detalle, descargas, acciones)
+        }
+        Intentos(entrega.intentos, actividad)
+        if (entrega.cargando && entrega.detalle == null && entrega.intentos.isEmpty()) LeyendoEntrega()
 
-            Enunciado(actividad.descripcion)
+        TituloEnHoja("Enunciado")
+        if (actividad.descripcion.isBlank()) {
+            Text(
+                text = "Esta actividad no trae enunciado escrito en Moodle.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
+            TextoHtml(actividad.descripcion, alAbrirFichero = acciones.abrirFichero)
+        }
+        Ficheros("Documentos adjuntos", actividad.adjuntos, descargas, acciones)
 
-            if (actividad.adjuntos.isNotEmpty()) {
-                TituloSeccion(
-                    texto = "Documentos adjuntos",
-                    extra = actividad.adjuntos.size.toString(),
-                    fondo = MaterialTheme.colorScheme.surface,
-                    modifier = Modifier.padding(top = Espacio.s)
+        Botones(actividad, acciones, ahora)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Cabecera(actividad: Actividad, ahora: Long) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        SiglasAsignatura(actividad.curso, tamano = 40.dp)
+        Text(
+            text = actividad.curso,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = Espacio.m)
+        )
+    }
+    Text(
+        text = actividad.nombre,
+        style = MaterialTheme.typography.titleLarge,
+        modifier = Modifier.padding(top = Espacio.m)
+    )
+    FlowRow(
+        modifier = Modifier.padding(top = Espacio.m),
+        horizontalArrangement = Arrangement.spacedBy(Espacio.s),
+        verticalArrangement = Arrangement.spacedBy(Espacio.s)
+    ) {
+        when {
+            actividad.marcadaEntregada -> EtiquetaEstado("Entregada a mano", Tono.EXITO)
+            ListaTareas.admiteRetraso(actividad, ahora) -> EtiquetaEstado("Se admite con retraso", Tono.AVISO)
+            else -> EtiquetaEstado(actividad.estado.etiqueta, actividad.estado.tono())
+        }
+        EtiquetaEstado(actividad.tipo.etiqueta, Tono.NEUTRO, conPunto = false)
+        EtiquetaNota(actividad)
+    }
+}
+
+/** Las fechas que cuentan, cada una con su nombre: el plazo solo es una de ellas. */
+@Composable
+private fun Fechas(actividad: Actividad, ahora: Long) {
+    val filas = buildList {
+        actividad.apertura?.takeIf { it > ahora }?.let { add("Se abre" to formatearFecha(it)) }
+        val relativo = textoRelativo(actividad.fechaLimite, ahora)
+        add(
+            (if (actividad.tipo == TipoActividad.CUESTIONARIO) "Se cierra" else "Entrega") to
+                listOf(formatearFecha(actividad.fechaLimite), relativo).filter { it.isNotBlank() }.joinToString(" · ")
+        )
+        if (actividad.prorroga != null) add("Prórroga" to "El profesor te ha ampliado el plazo")
+        actividad.cierre?.let { cierre ->
+            add("Con retraso" to (if (cierre > ahora) "Hasta el " else "Hasta el pasado ") + formatearFecha(cierre).minusculaInicial())
+        }
+        if (actividad.duracion > 0) add("Duración" to duracion(actividad.duracion))
+        if (actividad.intentos > 0) add("Intentos" to if (actividad.intentos == 1) "Solo uno" else "Hasta ${actividad.intentos}")
+    }
+    Tarjeta(relleno = PaddingValues(0.dp), modifier = Modifier.padding(top = Espacio.l)) {
+        filas.forEachIndexed { indice, (nombre, valor) ->
+            if (indice > 0) DivisorFila()
+            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = Espacio.m, vertical = 10.dp)) {
+                Text(
+                    text = nombre,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(0.34f)
                 )
-                Column(verticalArrangement = Arrangement.spacedBy(Espacio.s)) {
-                    actividad.adjuntos.forEach { adjunto ->
-                        FilaAdjunto(
-                            adjunto = adjunto,
-                            descarga = descargas[adjunto.url] ?: DescargaUi(),
-                            alDescargar = { alDescargar(adjunto) },
-                            alAbrir = { alAbrirArchivo(adjunto, it) },
-                            alCompartir = { alCompartirArchivo(adjunto, it) }
-                        )
-                    }
-                }
+                Text(
+                    text = valor,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(0.66f)
+                )
             }
+        }
+    }
+}
 
-            MarcaEntrega(actividad, alMarcarEntregada)
+internal fun duracion(segundos: Long): String {
+    val minutos = (segundos / 60).coerceAtLeast(1)
+    return when {
+        minutos < 60 -> "$minutos min"
+        minutos % 60 == 0L -> "${minutos / 60} h"
+        else -> "${minutos / 60} h ${minutos % 60} min"
+    }
+}
 
-            if (actividad.url != null) {
-                Spacer(Modifier.height(Espacio.xl))
-                Button(
-                    onClick = alAbrirEnMoodle,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.size(8.dp))
-                    Text("Abrir en Moodle")
-                }
+// ---------------------------------------------------------------------- la entrega
+
+@Composable
+private fun LeyendoEntrega() {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = Espacio.l)) {
+        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+        Text(
+            text = "Leyendo tu entrega…",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = Espacio.s)
+        )
+    }
+}
+
+@Composable
+private fun Correccion(detalle: DetalleEntrega, descargas: Map<String, DescargaUi>, acciones: AccionesFicha) {
+    if (detalle.comentario.isBlank() && detalle.devueltos.isEmpty()) return
+    TituloEnHoja("Corrección del profesor", detalle.corregida?.let { formatearFecha(it) })
+    if (detalle.comentario.isNotBlank()) TextoHtml(detalle.comentario, alAbrirFichero = acciones.abrirFichero)
+    if (detalle.devueltos.isNotEmpty()) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(Espacio.s),
+            modifier = Modifier.padding(top = if (detalle.comentario.isBlank()) 0.dp else Espacio.m)
+        ) { detalle.devueltos.forEach { Fichero(it, descargas, acciones) } }
+    }
+}
+
+@Composable
+private fun Entregado(detalle: DetalleEntrega, descargas: Map<String, DescargaUi>, acciones: AccionesFicha) {
+    if (detalle.momento == null && detalle.ficheros.isEmpty() && detalle.texto.isBlank()) return
+    TituloEnHoja("Tu entrega", if (detalle.intento > 1) "Intento ${detalle.intento}" else null)
+    if (detalle.borrador) {
+        Text(
+            text = "Está guardada como borrador: falta enviarla desde Moodle.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = Tono.AVISO.colores().contenido
+        )
+    }
+    detalle.momento?.let { momento ->
+        Text(
+            text = (if (detalle.borrador) "Guardada: " else "Entregada: ") + formatearFecha(momento).minusculaInicial(),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+    if (detalle.texto.isNotBlank()) {
+        TextoHtml(detalle.texto, alAbrirFichero = acciones.abrirFichero, modifier = Modifier.padding(top = Espacio.s))
+    }
+    if (detalle.ficheros.isNotEmpty()) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(Espacio.s),
+            modifier = Modifier.padding(top = Espacio.s)
+        ) { detalle.ficheros.forEach { Fichero(it, descargas, acciones) } }
+    }
+}
+
+@Composable
+private fun Intentos(intentos: List<IntentoCuestionario>, actividad: Actividad) {
+    if (intentos.isEmpty()) return
+    TituloEnHoja(
+        "Tus intentos",
+        if (actividad.intentos > 0) "${intentos.size} de ${actividad.intentos}" else intentos.size.toString()
+    )
+    Tarjeta(relleno = PaddingValues(0.dp)) {
+        intentos.forEachIndexed { indice, intento ->
+            if (indice > 0) DivisorFila()
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = Espacio.m, vertical = 10.dp)) {
+                Text("Intento ${intento.numero}", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    text = when {
+                        !intento.terminado -> "Sin terminar · empezado el " + formatearFecha(intento.inicio).minusculaInicial()
+                        else -> listOfNotNull(
+                            formatearFecha(intento.fin),
+                            intento.tardanza?.let { "tardaste " + duracion(it) }
+                        ).joinToString(" · ")
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (intento.terminado) MaterialTheme.colorScheme.onSurfaceVariant else Tono.AVISO.colores().contenido
+                )
             }
         }
     }
 }
 
 @Composable
-private fun CabeceraDetalle(actividad: Actividad) {
-    Text(
-        text = actividad.nombre,
-        style = MaterialTheme.typography.titleLarge
-    )
-    Text(
-        text = actividad.curso,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 4.dp)
-    )
-
-    Row(
-        modifier = Modifier.padding(top = Espacio.m),
-        horizontalArrangement = Arrangement.spacedBy(Espacio.s),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        EtiquetaEstado(
-            if (actividad.marcadaEntregada) "Entregada a mano" else actividad.estado.etiqueta,
-            actividad.estado.tono()
-        )
-        EtiquetaEstado(actividad.tipo.etiqueta, Tono.NEUTRO, conPunto = false)
-        EtiquetaNota(actividad)
+private fun Ficheros(titulo: String, adjuntos: List<Adjunto>, descargas: Map<String, DescargaUi>, acciones: AccionesFicha) {
+    if (adjuntos.isEmpty()) return
+    TituloEnHoja(titulo, adjuntos.size.toString())
+    Column(verticalArrangement = Arrangement.spacedBy(Espacio.s)) {
+        adjuntos.forEach { Fichero(it, descargas, acciones) }
     }
-
-    Text(
-        text = buildString {
-            append("Entrega: ").append(formatearFecha(actividad.fechaLimite))
-            val relativo = textoRelativo(actividad.fechaLimite)
-            if (relativo.isNotBlank()) append(" · ").append(relativo)
-        },
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 10.dp)
-    )
 }
+
+@Composable
+private fun Fichero(adjunto: Adjunto, descargas: Map<String, DescargaUi>, acciones: AccionesFicha) = FilaFichero(
+    adjunto = adjunto,
+    descarga = descargas[adjunto.url] ?: DescargaUi(),
+    alDescargar = { acciones.descargar(adjunto) },
+    alAbrir = { acciones.abrirArchivo(adjunto, it) },
+    alCompartir = { acciones.compartirArchivo(adjunto, it) }
+)
+
+@Composable
+private fun TituloEnHoja(texto: String, extra: String? = null) =
+    TituloSeccion(texto = texto, extra = extra, fondo = MaterialTheme.colorScheme.surface)
+
+// ---------------------------------------------------------------------- botones
 
 /**
  * Un examen o una actividad sin nada que subir se queda en «No entregada» para siempre: aquí
  * se puede dar por entregada. Lo que ya consta como entregado en Moodle no se toca.
  */
 @Composable
-private fun MarcaEntrega(actividad: Actividad, alMarcar: (Boolean) -> Unit) {
+private fun Botones(actividad: Actividad, acciones: AccionesFicha, ahora: Long) {
+    Spacer(Modifier.height(Espacio.xl))
+    if (actividad.url != null) {
+        Button(onClick = acciones.abrirEnMoodle, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+            // Entregar se entrega en Moodle: que se vea que es ahí adonde lleva.
+            Text(
+                if (ListaTareas.porHacer(actividad, ahora) && actividad.tipo == TipoActividad.TAREA) "Entregar en Moodle" else "Abrir en Moodle",
+                modifier = Modifier.padding(start = Espacio.s)
+            )
+        }
+    }
+    if (actividad.estado != EstadoActividad.ENTREGADA && (actividad.fechaLimite ?: 0) > ahora) {
+        OutlinedButton(onClick = acciones.alCalendario, modifier = Modifier.fillMaxWidth().padding(top = Espacio.s)) {
+            Icon(Icons.Default.EditCalendar, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text("Añadir al calendario del móvil", modifier = Modifier.padding(start = Espacio.s))
+        }
+    }
     when {
         actividad.marcadaEntregada -> Row(
-            modifier = Modifier.fillMaxWidth().padding(top = Espacio.l),
+            modifier = Modifier.fillMaxWidth().padding(top = Espacio.m),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -224,18 +354,16 @@ private fun MarcaEntrega(actividad: Actividad, alMarcar: (Boolean) -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f)
             )
-            TextButton(onClick = { alMarcar(false) }) { Text("Quitar marca") }
+            TextButton(onClick = { acciones.marcarEntregada(false) }) { Text("Quitar marca") }
         }
 
-        actividad.estado != EstadoActividad.ENTREGADA -> Column(modifier = Modifier.padding(top = Espacio.l)) {
-            OutlinedButton(onClick = { alMarcar(true) }, modifier = Modifier.fillMaxWidth()) {
-                Icon(
-                    imageVector = Icons.Default.TaskAlt,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(Modifier.size(8.dp))
-                Text("Marcar como entregada")
+        actividad.estado != EstadoActividad.ENTREGADA -> {
+            OutlinedButton(
+                onClick = { acciones.marcarEntregada(true) },
+                modifier = Modifier.fillMaxWidth().padding(top = Espacio.s)
+            ) {
+                Icon(Icons.Default.TaskAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                Text("Marcar como entregada", modifier = Modifier.padding(start = Espacio.s))
             }
             Text(
                 text = "Para exámenes o actividades sin nada que subir. Solo cambia en este móvil.",
@@ -247,132 +375,7 @@ private fun MarcaEntrega(actividad: Actividad, alMarcar: (Boolean) -> Unit) {
     }
 }
 
-@Composable
-private fun Enunciado(html: String) {
-    if (html.isBlank()) {
-        Text(
-            text = "Esta actividad no trae enunciado escrito en Moodle.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        return
-    }
-
-    val colorTexto = MaterialTheme.colorScheme.onSurface.toArgb()
-    val colorEnlace = MaterialTheme.colorScheme.primary.toArgb()
-
-    // El enunciado llega en HTML de Moodle (listas, negritas, enlaces). Un TextView lo pinta
-    // con más fidelidad que reconstruirlo a mano con AnnotatedString.
-    AndroidView(
-        modifier = Modifier.fillMaxWidth(),
-        factory = { contexto ->
-            TextView(contexto).apply {
-                textSize = 15f
-                setLineSpacing(0f, 1.15f)
-                movementMethod = LinkMovementMethod.getInstance()
-            }
-        },
-        update = { vista ->
-            vista.setTextColor(colorTexto)
-            vista.setLinkTextColor(colorEnlace)
-            vista.text = HtmlCompat.fromHtml(html, HtmlCompat.FROM_HTML_MODE_COMPACT)
-        }
-    )
-}
-
-@Composable
-private fun FilaAdjunto(
-    adjunto: Adjunto,
-    descarga: DescargaUi,
-    alDescargar: () -> Unit,
-    alAbrir: (File) -> Unit,
-    alCompartir: (File) -> Unit
-) {
-    val archivo = descarga.archivo.takeIf { descarga.estado == EstadoDescarga.LISTA }
-    Tarjeta(relleno = PaddingValues(Espacio.m)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconoTonal(iconoDeArchivo(adjunto), Tono.INFO)
-
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 12.dp)
-            ) {
-                Text(
-                    text = adjunto.nombre,
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = when {
-                        descarga.estado == EstadoDescarga.DESCARGANDO -> "Descargando…"
-                        archivo != null -> "Guardado en el móvil"
-                        descarga.estado == EstadoDescarga.ERROR -> "No se pudo descargar"
-                        else -> tamanoLegible(adjunto.tamano)
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (descarga.estado == EstadoDescarga.ERROR) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-                )
-            }
-
-            // Botones de icono: uno con texto le quitaba medio ancho al nombre del archivo.
-            when {
-                descarga.estado == EstadoDescarga.DESCARGANDO -> Box(
-                    modifier = Modifier.size(40.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
-                }
-
-                archivo != null -> {
-                    IconButton(onClick = { alCompartir(archivo) }) {
-                        Icon(Icons.Default.Share, contentDescription = "Compartir", modifier = Modifier.size(20.dp))
-                    }
-                    FilledTonalIconButton(onClick = { alAbrir(archivo) }) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.OpenInNew,
-                            contentDescription = "Abrir",
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-
-                descarga.estado == EstadoDescarga.ERROR -> FilledTonalIconButton(onClick = alDescargar) {
-                    Icon(Icons.Default.Refresh, contentDescription = "Reintentar la descarga", modifier = Modifier.size(20.dp))
-                }
-
-                // Pendiente, o lista sin fichero (no debería pasar): se ofrece bajarlo.
-                else -> FilledTonalIconButton(onClick = alDescargar) {
-                    Icon(Icons.Default.Download, contentDescription = "Descargar", modifier = Modifier.size(20.dp))
-                }
-            }
-        }
-    }
-}
-
-private fun iconoDeArchivo(adjunto: Adjunto): ImageVector {
-    val pista = (adjunto.tipo + " " + adjunto.nombre).lowercase(Locale.ROOT)
-    return when {
-        "pdf" in pista -> Icons.Default.PictureAsPdf
-        "image" in pista || Regex("\\.(png|jpe?g|gif|webp|bmp)$").containsMatchIn(pista) ->
-            Icons.Default.Image
-        "sheet" in pista || "excel" in pista || "csv" in pista -> Icons.Default.TableChart
-        else -> Icons.Default.InsertDriveFile
-    }
-}
-
-/** Moodle da el tamaño en bytes; en pantalla se lee mejor en KB o MB. */
-private fun tamanoLegible(bytes: Long): String = when {
-    bytes <= 0 -> "Archivo adjunto"
-    bytes < 1024 -> "$bytes B"
-    bytes < 1024 * 1024 -> String.format(Locale.getDefault(), "%.0f KB", bytes / 1024.0)
-    else -> String.format(Locale.getDefault(), "%.1f MB", bytes / (1024.0 * 1024))
-}
+// ---------------------------------------------------------------------- la nota
 
 /** «Nota 1,80 / 2»: sin el máximo, un 1,80 no dice nada. Si Moodle la oculta, se dice. */
 internal fun textoNota(nota: String, maxima: Double?, oculta: Boolean = false): String =

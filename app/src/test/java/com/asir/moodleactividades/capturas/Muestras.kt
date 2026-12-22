@@ -4,23 +4,36 @@ import com.asir.moodleactividades.data.Aviso
 import com.asir.moodleactividades.data.TipoAviso
 import com.asir.moodleactividades.domain.Actividad
 import com.asir.moodleactividades.domain.Adjunto
+import com.asir.moodleactividades.domain.Anuncio
+import com.asir.moodleactividades.domain.Asignatura
 import com.asir.moodleactividades.domain.Calificacion
-import com.asir.moodleactividades.domain.Clasificador
+import com.asir.moodleactividades.domain.ContenidoCurso
+import com.asir.moodleactividades.domain.DetalleEntrega
 import com.asir.moodleactividades.domain.EstadoActividad
 import com.asir.moodleactividades.domain.Examen
+import com.asir.moodleactividades.domain.ExamenDeGrupo
 import com.asir.moodleactividades.domain.Falta
+import com.asir.moodleactividades.domain.FicheroCurso
+import com.asir.moodleactividades.domain.FiltroEstado
 import com.asir.moodleactividades.domain.Grupo
 import com.asir.moodleactividades.domain.HorariosBus
 import com.asir.moodleactividades.domain.LineaBus
+import com.asir.moodleactividades.domain.ListaTareas
 import com.asir.moodleactividades.domain.Mensaje
 import com.asir.moodleactividades.domain.Miembro
 import com.asir.moodleactividades.domain.Movimiento
 import com.asir.moodleactividades.domain.NotasDeCurso
+import com.asir.moodleactividades.domain.Recurso
 import com.asir.moodleactividades.domain.ResumenFaltas
+import com.asir.moodleactividades.domain.Tema
 import com.asir.moodleactividades.domain.TipoActividad
 import com.asir.moodleactividades.domain.TipoMovimiento
+import com.asir.moodleactividades.domain.TipoRecurso
 import com.asir.moodleactividades.domain.TrabajoNetacad
 import com.asir.moodleactividades.ui.actividades.ActividadesUiState
+import com.asir.moodleactividades.ui.actividades.EntregaUi
+import com.asir.moodleactividades.ui.actualizacion.ActualizacionUiState
+import com.asir.moodleactividades.ui.asignaturas.AsignaturasUiState
 import com.asir.moodleactividades.ui.avisos.AvisosUiState
 import com.asir.moodleactividades.ui.avisos.VistaAvisos
 import com.asir.moodleactividades.ui.bus.BusUiState
@@ -28,6 +41,7 @@ import com.asir.moodleactividades.ui.bus.LineaConSalida
 import com.asir.moodleactividades.ui.faltas.FaltasUiState
 import com.asir.moodleactividades.ui.grupos.GruposUiState
 import com.asir.moodleactividades.ui.grupos.PestanaGrupo
+import com.asir.moodleactividades.ui.inicio.InicioUiState
 import com.asir.moodleactividades.ui.netacad.NetacadUiState
 import com.asir.moodleactividades.ui.notas.NotasUiState
 
@@ -47,7 +61,7 @@ object Muestras {
             id = 1, nombre = "Práctica 4: ACL extendidas en Packet Tracer",
             curso = "Planificación y Administración de Redes", tipo = TipoActividad.TAREA,
             fechaLimite = ahora - 2 * DIA, estado = EstadoActividad.NO_ENTREGADA,
-            calificada = false, url = null
+            calificada = false, url = null, cierre = ahora + 4 * DIA
         ),
         Actividad(
             id = 2, nombre = "Cuestionario tema 5: RAID y LVM",
@@ -87,17 +101,54 @@ object Muestras {
             curso = "Administración de Sistemas Operativos", tipo = TipoActividad.TAREA,
             fechaLimite = ahora + 20 * DIA, estado = EstadoActividad.PENDIENTE,
             calificada = false, url = null
+        ),
+        Actividad(
+            id = 7, nombre = "Memoria del proyecto integrado",
+            curso = "Implantación de Sistemas Operativos", tipo = TipoActividad.TAREA,
+            fechaLimite = ahora + 3 * DIA + 2 * HORA, estado = EstadoActividad.PENDIENTE,
+            calificada = false, url = null, prorroga = ahora + 3 * DIA + 2 * HORA
+        ),
+        Actividad(
+            id = 8, nombre = "Examen de SQL del primer trimestre",
+            curso = "Gestión de Bases de Datos", tipo = TipoActividad.CUESTIONARIO,
+            fechaLimite = ahora - 25 * DIA, estado = EstadoActividad.NO_ENTREGADA,
+            calificada = false, url = null
+        ),
+        Actividad(
+            id = 9, nombre = "Práctica 2: STP y EtherChannel",
+            curso = "Planificación y Administración de Redes", tipo = TipoActividad.TAREA,
+            fechaLimite = ahora - 30 * DIA, estado = EstadoActividad.ENTREGADA,
+            calificada = true, url = "https://moodle.ejemplo.es", nota = "6,75", notaMaxima = 10.0,
+            descripcion = "<p>Monta la topología de tres switches y comprueba qué puerto bloquea STP.</p>"
         )
     )
 
-    val tareas = ActividadesUiState(
-        nombreUsuario = "Alumno de ASIR",
-        nombreSitio = "Moodle Centros",
+    private fun tareasCon(filtro: FiltroEstado) = ActividadesUiState(
+        nombreUsuario = "Lucía Fernández García",
+        nombreSitio = "IES de Ejemplo · Moodle Centros",
         todas = actividades,
-        secciones = Clasificador.agrupar(actividades, ahora),
-        resumen = Clasificador.resumir(actividades),
+        filtroEstado = filtro,
+        apartados = ListaTareas.apartados(actividades, filtro, ahora),
+        cuentas = ListaTareas.contar(actividades, ahora),
         asignaturas = actividades.map { it.curso }.distinct().sorted(),
-        momentoDatos = ahora
+        momentoDatos = ahora - 5 * 60
+    )
+
+    val tareas = tareasCon(FiltroEstado.PENDIENTES)
+    val tareasTodas = tareasCon(FiltroEstado.TODAS)
+
+    val entregaCorregida = EntregaUi(
+        detalle = DetalleEntrega(
+            momento = ahora - 31 * DIA,
+            intento = 2,
+            ficheros = listOf(
+                Adjunto("practica2-stp.pkt", "https://moodle.ejemplo.es/e1.pkt", 120_400),
+                Adjunto("memoria-stp.pdf", "https://moodle.ejemplo.es/e2.pdf", 1_830_000, "application/pdf")
+            ),
+            corregida = ahora - 26 * DIA,
+            comentario = "<p>Buen trabajo. Falta justificar por qué <b>SW2</b> es el puente raíz.</p>",
+            devueltos = listOf(Adjunto("memoria-stp-corregida.pdf", "https://moodle.ejemplo.es/d1.pdf", 1_910_000, "application/pdf"))
+        )
     )
 
     private fun nota(curso: String, nombre: String, nota: String, tipo: TipoActividad = TipoActividad.TAREA,
@@ -172,6 +223,17 @@ object Muestras {
                 totalAntes = "6,20", totalDespues = "6,80", claveNota = "$redes|Cuestionario OSPF", id = "m1"
             ),
             Movimiento(
+                momento = ahora - 2 * HORA, tipo = TipoMovimiento.ANUNCIO, curso = redes,
+                nombre = "Cambio de fecha del examen de la UD4", contexto = "Marta Ruiz",
+                comentario = "Buenos días:\nEl examen pasa al jueves 14 de enero a tercera hora.",
+                idCurso = CURSO_REDES, idAnuncio = 501, id = "m7"
+            ),
+            Movimiento(
+                momento = ahora - 2 * HORA - 60, tipo = TipoMovimiento.MATERIAL_ACTUALIZADO, curso = redes,
+                nombre = "Apuntes de ACL extendidas (versión 2)", contexto = "UD4. STP, EtherChannel y ACL",
+                idCurso = CURSO_REDES, id = "m8"
+            ),
+            Movimiento(
                 momento = ahora - 3 * HORA, tipo = TipoMovimiento.PLAZO_CAMBIADO, curso = sistemas,
                 nombre = "Script de copias en Bash", tipoActividad = TipoActividad.TAREA,
                 fechaAntes = ahora + 2 * DIA, fechaDespues = ahora + 5 * DIA, claveActividad = "TAREA-12", id = "m2"
@@ -200,6 +262,88 @@ object Muestras {
                 claveActividad = "TAREA-7", id = "m6"
             )
         )
+    )
+
+    private const val CURSO_REDES = 11L
+    private const val CURSO_SISTEMAS = 12L
+
+    private val anuncios = listOf(
+        Anuncio(
+            id = 501, idCurso = CURSO_REDES, curso = redes, titulo = "Cambio de fecha del examen de la UD4",
+            autor = "Marta Ruiz", fecha = ahora - 2 * HORA, respuestas = 3, url = "https://moodle.ejemplo.es",
+            mensaje = "<p>Buenos días:</p><p>El examen pasa al <b>jueves 14 de enero</b> a tercera hora. Entran " +
+                "STP, EtherChannel y ACL. Os dejo un guion con lo que hay que repasar.</p>",
+            adjuntos = listOf(Adjunto("guion-ud4.pdf", "https://moodle.ejemplo.es/g.pdf", 88_000, "application/pdf"))
+        ),
+        Anuncio(
+            id = 502, idCurso = CURSO_SISTEMAS, curso = sistemas, titulo = "Traed instalada la ISO de Debian 12",
+            autor = "Javier Molina", fecha = ahora - 2 * DIA, url = "https://moodle.ejemplo.es",
+            mensaje = "<p>Para la práctica de cuotas y LVM hace falta la máquina virtual ya creada.</p>"
+        )
+    )
+
+    private fun fichero(nombre: String, tamano: Long, tipo: String = "") =
+        FicheroCurso(nombre, "https://moodle.ejemplo.es/$nombre", tamano, tipo, ahora - 4 * DIA)
+
+    private val contenidoRedes = ContenidoCurso(
+        idCurso = CURSO_REDES, curso = redes, momento = ahora - 10 * 60,
+        temas = listOf(
+            Tema(
+                1, 0, "General",
+                recursos = listOf(
+                    Recurso(100, "Avisos y noticias", TipoRecurso.FORO),
+                    Recurso(101, "Guía docente", TipoRecurso.ARCHIVO, ficheros = listOf(fichero("guia.pdf", 310_000, "application/pdf")), hecho = true)
+                )
+            ),
+            Tema(
+                2, 1, "UD3. Conmutación: VLAN y enlaces troncales",
+                resumen = "<p>Segmentar la red en capa 2 y encaminar entre VLAN.</p>",
+                recursos = listOf(
+                    Recurso(102, "Apuntes de VLAN y trunking", TipoRecurso.ARCHIVO, ficheros = listOf(fichero("vlan.pdf", 2_400_000, "application/pdf")), hecho = true),
+                    Recurso(103, "Topologías de Packet Tracer", TipoRecurso.CARPETA, ficheros = listOf(fichero("a.pkt", 91_000), fichero("b.pkt", 120_000), fichero("c.pkt", 80_000))),
+                    Recurso(104, "Práctica 3: VLAN y enrutamiento entre VLAN", TipoRecurso.TAREA, hecho = false),
+                    Recurso(105, "Vídeo: router-on-a-stick", TipoRecurso.ENLACE, enlace = "https://www.youtube.com/watch?v=x", sangria = 1)
+                )
+            ),
+            Tema(
+                3, 2, "UD4. STP, EtherChannel y ACL",
+                recursos = listOf(
+                    Recurso(106, "Apuntes de ACL extendidas (versión 2)", TipoRecurso.ARCHIVO, ficheros = listOf(fichero("acl-v2.pdf", 1_100_000, "application/pdf")), novedad = ahora - HORA),
+                    Recurso(107, "Cuestionario de repaso", TipoRecurso.CUESTIONARIO, hecho = false),
+                    Recurso(108, "Examen de la UD4", TipoRecurso.CUESTIONARIO, disponible = false, motivo = "Disponible desde el 14 de enero, 10:15")
+                )
+            ),
+            Tema(4, 3, "UD5. Encaminamiento dinámico")
+        )
+    )
+
+    private val asignaturasDeEjemplo = listOf(
+        Asignatura(CURSO_SISTEMAS, sistemas, progreso = 62.0),
+        Asignatura(14, "Fundamentos de Hardware"),
+        Asignatura(13, bases, progreso = 80.0),
+        Asignatura(15, "Implantación de Sistemas Operativos", progreso = 35.0),
+        Asignatura(CURSO_REDES, redes, progreso = 48.0),
+        Asignatura(9, "Formación y Orientación Laboral 2025/26", archivada = true)
+    )
+
+    val asignaturas = AsignaturasUiState(
+        asignaturas = asignaturasDeEjemplo,
+        contenidos = mapOf(CURSO_REDES to contenidoRedes),
+        anuncios = anuncios,
+        vistos = mapOf(CURSO_REDES to ahora - DIA, CURSO_SISTEMAS to ahora - DIA),
+        momento = ahora - 10 * 60
+    )
+
+    val asignaturaAbierta = asignaturas.copy(abierta = CURSO_REDES)
+
+    val anuncio: Anuncio = anuncios.first()
+
+    val examenes: List<ExamenDeGrupo> = listOf(
+        ExamenDeGrupo(
+            Examen(1, autor = "leo", asignatura = "Redes", fecha = fecha(2), hora = "09:15:00", notas = "Temas 3 y 4"),
+            "2º ASIR mañana"
+        ),
+        ExamenDeGrupo(Examen(2, autor = "yo", asignatura = "Bases de Datos", fecha = fecha(9)), "2º ASIR mañana")
     )
 
     private val faltasDeEjemplo = listOf(
@@ -297,4 +441,17 @@ object Muestras {
             diaHoy = lunes
         )
     }
+
+    /** Lo mismo que compone la app a partir de las demás pantallas. */
+    val inicio: InicioUiState = InicioUiState.componer(
+        tareas = tareas,
+        notas = notas,
+        avisos = movimientos,
+        bus = bus,
+        examenes = examenes,
+        actualizacion = ActualizacionUiState(),
+        ahora = ahora
+    )
+
+    val nombresDeAsignaturas: List<String> = asignaturasDeEjemplo.filterNot { it.archivada }.map { it.nombre }
 }
