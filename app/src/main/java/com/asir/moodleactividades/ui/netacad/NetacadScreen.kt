@@ -29,7 +29,6 @@ import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -58,6 +57,8 @@ import com.asir.moodleactividades.domain.TrabajoNetacad
 import com.asir.moodleactividades.ui.componentes.Aviso
 import com.asir.moodleactividades.ui.componentes.BarraProgreso
 import com.asir.moodleactividades.ui.componentes.CabeceraPantalla
+import com.asir.moodleactividades.ui.componentes.ChipAsignatura
+import com.asir.moodleactividades.ui.componentes.ChipFiltro
 import com.asir.moodleactividades.ui.componentes.DialogoCuentaGuardada
 import com.asir.moodleactividades.ui.componentes.EntreFiltros
 import com.asir.moodleactividades.ui.componentes.Espacio
@@ -68,7 +69,6 @@ import com.asir.moodleactividades.ui.componentes.IconoTonal
 import com.asir.moodleactividades.ui.componentes.MenuMas
 import com.asir.moodleactividades.ui.componentes.Metrica
 import com.asir.moodleactividades.ui.componentes.OpcionMenu
-import com.asir.moodleactividades.ui.componentes.SelectorAsignatura
 import com.asir.moodleactividades.ui.componentes.Tarjeta
 import com.asir.moodleactividades.ui.componentes.TituloSeccion
 import com.asir.moodleactividades.ui.componentes.tono
@@ -377,29 +377,18 @@ private fun Resumen(estado: NetacadUiState) {
 
 @Composable
 private fun Filtros(estado: NetacadUiState, acciones: AccionesNetacad) {
-    Column(verticalArrangement = Arrangement.spacedBy(Espacio.xs)) {
+    Row(
+        modifier = Modifier
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = Espacio.lateral),
+        horizontalArrangement = EntreFiltros
+    ) {
         // Con un solo curso el selector no filtra nada: solo ocuparía sitio.
         if (estado.cursos.size > 1) {
-            SelectorAsignatura(
-                asignaturas = estado.cursos,
-                seleccionada = estado.curso,
-                alElegir = acciones.elegirCurso,
-                modifier = Modifier.padding(horizontal = Espacio.lateral, vertical = Espacio.xs)
-            )
+            ChipAsignatura(estado.cursos, estado.curso, acciones.elegirCurso, rotulo = "Curso", todas = "Todos los cursos")
         }
-        Row(
-            modifier = Modifier
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = Espacio.lateral),
-            horizontalArrangement = EntreFiltros
-        ) {
-            FiltroNetacad.entries.forEach { filtro ->
-                FilterChip(
-                    selected = estado.filtro == filtro,
-                    onClick = { acciones.elegirFiltro(filtro) },
-                    label = { Text(filtro.etiqueta) }
-                )
-            }
+        FiltroNetacad.entries.forEach { filtro ->
+            ChipFiltro(filtro.etiqueta, estado.filtro == filtro, { acciones.elegirFiltro(filtro) })
         }
     }
 }

@@ -70,7 +70,8 @@ enum class VistaHorario(val etiqueta: String) {
 data class AccionesHorario(
     val elegirArchivo: () -> Unit = {},
     val quitar: () -> Unit = {},
-    val irAPagina: (Int) -> Unit = {}
+    val irAPagina: (Int) -> Unit = {},
+    val volver: () -> Unit = {}
 )
 
 private val TIPOS_ACEPTADOS = arrayOf("application/pdf", "image/*")
@@ -80,10 +81,12 @@ fun HorarioScreen(
     viewModel: HorarioViewModel,
     busViewModel: BusViewModel,
     documentoBus: HorarioViewModel,
+    vista: VistaHorario,
+    alCambiarVista: (VistaHorario) -> Unit,
+    alVolver: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
-    var vista by rememberSaveable { mutableStateOf(VistaHorario.CLASES) }
 
     val elegirArchivo = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -92,11 +95,12 @@ fun HorarioScreen(
     HorarioContenido(
         estado = estado,
         vista = vista,
-        alCambiarVista = { vista = it },
+        alCambiarVista = alCambiarVista,
         acciones = AccionesHorario(
             elegirArchivo = { elegirArchivo.launch(TIPOS_ACEPTADOS) },
             quitar = viewModel::quitar,
-            irAPagina = viewModel::irAPagina
+            irAPagina = viewModel::irAPagina,
+            volver = alVolver
         ),
         modifier = modifier
     ) {
@@ -123,7 +127,8 @@ fun HorarioContenido(
                 "Tus líneas de autobús"
             } else {
                 estado.horario?.nombre ?: "Sin horario guardado"
-            }
+            },
+            alVolver = acciones.volver
         ) {
             if (estado.horario != null && vista == VistaHorario.CLASES) {
                 MenuMas(

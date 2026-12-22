@@ -102,8 +102,8 @@ android {
         // siquiera aplica la cadena de rotación de firma (ver «Cambiar de clave» en el README).
         minSdk = 29
         targetSdk = 35
-        versionCode = 70
-        versionName = "2.11.1"
+        versionCode = 71
+        versionName = "3.0"
 
         // Configuración pública (la clave publicable de Supabase y la de Firebase lo son por
         // diseño) como recursos, igual que hace el plugin de google-services, y no como
@@ -194,7 +194,7 @@ tasks.withType<Test>().configureEach {
     val capturas = (project.findProperty("capturas") as String?) ?: "false"
     systemProperty("capturas", capturas)
     // Fuera de la batería normal: Robolectric arranca un Android entero aunque luego se salten.
-    if (capturas != "true") exclude("**/capturas/**")
+    if (capturas != "true") exclude("**/capturas/**", "**/integracion/**")
     testLogging {
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
         events("failed")

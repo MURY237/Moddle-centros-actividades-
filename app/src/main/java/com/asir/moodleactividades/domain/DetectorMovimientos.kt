@@ -111,7 +111,10 @@ object DetectorMovimientos {
         cuestionariosPorApi: Boolean
     ): List<Movimiento> {
         val cambios = mutableListOf<Movimiento>()
-        if (previa.fechaLimite != actual.fechaLimite) {
+        // Hasta la 2.11 no se leían ni las prórrogas ni el cmid: que la copia de entonces tenga
+        // otro plazo no quiere decir que el profesor lo haya ampliado ahora.
+        val prorrogaSinLeer = previa.cmid == 0L && actual.prorroga != null
+        if (previa.fechaLimite != actual.fechaLimite && !prorrogaSinLeer) {
             cambios += deActividad(actual, TipoMovimiento.PLAZO_CAMBIADO, momento)
                 .copy(fechaAntes = previa.fechaLimite)
         }
@@ -311,7 +314,7 @@ object DetectorMovimientos {
             aprobada = if (conNota) veredicto(actual) else null,
             comentario = actual.comentario.takeIf { it.isNotBlank() },
             url = actual.url,
-            claveNota = actual.clave
+            claveNota = actual.identidad
         )
     }
 }

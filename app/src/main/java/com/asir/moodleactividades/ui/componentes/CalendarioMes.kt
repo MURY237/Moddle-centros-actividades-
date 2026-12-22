@@ -1,4 +1,4 @@
-package com.asir.moodleactividades.ui.grupos
+package com.asir.moodleactividades.ui.componentes
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -22,37 +23,44 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.asir.moodleactividades.domain.CalendarioExamenes
-import com.asir.moodleactividades.domain.Examen
-import com.asir.moodleactividades.ui.componentes.Espacio
-import com.asir.moodleactividades.ui.componentes.Tarjeta
-import com.asir.moodleactividades.ui.theme.Tono
-import com.asir.moodleactividades.ui.theme.colores
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
+import java.util.Locale
 
+private val ESPANOL = Locale.forLanguageTag("es-ES")
 private val TITULO_MES = DateTimeFormatter.ofPattern("LLLL yyyy", ESPANOL)
-private val INICIALES = listOf("L", "M", "X", "J", "V", "S", "D")
+internal val INICIALES_DIAS = listOf("L", "M", "X", "J", "V", "S", "D")
+
+/** Una cosa de un día. Los exámenes van en cuadrado: el color solo no basta para distinguirlos. */
+@Immutable
+data class Marca(val color: Color, val examen: Boolean = false)
+
+/** Lo que hay un día, y cómo se lee en voz alta. */
+@Immutable
+data class MarcasDia(val marcas: List<Marca>, val texto: String)
 
 /**
- * Un mes en rejilla, de lunes a domingo. Los días con examen llevan un punto debajo —dos
- * si hay más de uno—, hoy va rodeado y el día elegido, relleno. Tocar un día lo elige y
- * tocarlo otra vez lo suelta, para volver a la lista de próximos.
+ * Un mes en rejilla, de lunes a domingo. Los días con algo llevan un punto debajo por cada
+ * cosa, hasta tres; hoy va rodeado y el día elegido, relleno. Tocar un día lo elige y tocarlo
+ * otra vez lo suelta, para volver a la lista entera.
  */
 @Composable
 fun CalendarioMes(
     mes: YearMonth,
-    examenesPorDia: Map<LocalDate, List<Examen>>,
+    marcas: Map<LocalDate, MarcasDia>,
     hoy: LocalDate,
     seleccionado: LocalDate?,
     alCambiarMes: (YearMonth) -> Unit,
@@ -79,7 +87,7 @@ fun CalendarioMes(
             }
 
             Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp)) {
-                INICIALES.forEach { inicial ->
+                INICIALES_DIAS.forEach { inicial ->
                     Text(
                         text = inicial,
                         style = MaterialTheme.typography.labelMedium,
@@ -97,7 +105,7 @@ fun CalendarioMes(
                             if (dia != null) {
                                 Dia(
                                     dia = dia,
-                                    examenes = examenesPorDia[dia].orEmpty().size,
+                                    marcas = marcas[dia],
                                     esHoy = dia == hoy,
                                     elegido = dia == seleccionado,
                                     alPulsar = { alElegirDia(if (dia == seleccionado) null else dia) }
@@ -112,15 +120,12 @@ fun CalendarioMes(
 }
 
 @Composable
-private fun Dia(dia: LocalDate, examenes: Int, esHoy: Boolean, elegido: Boolean, alPulsar: () -> Unit) {
+private fun Dia(dia: LocalDate, marcas: MarcasDia?, esHoy: Boolean, elegido: Boolean, alPulsar: () -> Unit) {
     val colores = MaterialTheme.colorScheme
-    val punto = Tono.PELIGRO.colores().contenido
-    val nombre = dia.dayOfWeek.getDisplayName(TextStyle.FULL, ESPANOL) + " " + dia.dayOfMonth +
-        when (examenes) {
-            0 -> ""
-            1 -> ", un examen"
-            else -> ", $examenes exámenes"
-        }
+    val nombre = listOfNotNull(
+        dia.dayOfWeek.getDisplayName(TextStyle.FULL, ESPANOL) + " " + dia.dayOfMonth,
+        marcas?.texto
+    ).joinToString(", ")
 
     // Ocupa la celda entera, que es cuadrada: ajustada al texto, el círculo salía ovalado.
     Column(
@@ -139,19 +144,23 @@ private fun Dia(dia: LocalDate, examenes: Int, esHoy: Boolean, elegido: Boolean,
         Text(
             text = dia.dayOfMonth.toString(),
             style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (examenes > 0 || esHoy) FontWeight.SemiBold else FontWeight.Normal,
+            fontWeight = if (marcas != null || esHoy) FontWeight.SemiBold else FontWeight.Normal,
             color = if (elegido) colores.onPrimary else colores.onSurface
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.padding(top = 1.dp)) {
-            repeat(examenes.coerceAtMost(2)) {
-                Box(
-                    modifier = Modifier
-                        .size(5.dp)
-                        .background(if (elegido) colores.onPrimary else punto, CircleShape)
-                )
-            }
-            // Sin punto se reserva el hueco: si no, los números bailarían de altura.
-            if (examenes == 0) Box(modifier = Modifier.size(5.dp))
-        }
+        PuntosDia(marcas, if (elegido) colores.onPrimary else null, Modifier.padding(top = 1.dp))
     }
 }
+
+/** Los puntos de un día. Sin ninguno se reserva el hueco: si no, los números bailarían. */
+@Composable
+internal fun PuntosDia(marcas: MarcasDia?, unico: Color?, modifier: Modifier = Modifier) {
+    Row(horizontalArrangement = Arrangement.spacedBy(2.dp), modifier = modifier) {
+        val puntos = marcas?.marcas.orEmpty().take(MAX_PUNTOS)
+        puntos.forEach { marca ->
+            Box(modifier = Modifier.size(5.dp).background(unico ?: marca.color, if (marca.examen) RoundedCornerShape(1.dp) else CircleShape))
+        }
+        if (puntos.isEmpty()) Box(modifier = Modifier.size(5.dp))
+    }
+}
+
+private const val MAX_PUNTOS = 3

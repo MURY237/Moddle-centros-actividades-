@@ -245,18 +245,23 @@ jobs:
           if gh release view "v$VERSION" >/dev/null 2>&1; then
             gh release upload "v$VERSION" "actividades-moodle-$VERSION.apk" --clobber
           else
+            # El título del commit y lo que cuente debajo, sin las líneas de autoría.
+            git log -1 --pretty=%B | sed -E '/^(Co-Authored-By|Claude-Session):/d' > "$RUNNER_TEMP/notas.md"
             gh release create "v$VERSION" "actividades-moodle-$VERSION.apk" \
               --title "v$VERSION" \
-              --notes "$(git log -1 --pretty=%s)"
+              --notes-file "$RUNNER_TEMP/notas.md"
           fi
 
-      # Capturas de las pantallas, pintadas con Robolectric: la app solo se compila aquí, así
-      # que es la forma de ver el diseño sin emulador. Van a la rama «capturas». Después de
-      # publicar y sin cortar nada si fallan: son para revisar, no para bloquear.
-      - name: Capturas de pantalla
+      # Capturas de las pantallas, pintadas con Robolectric: es la forma de ver el diseño sin
+      # emulador. Y la app entera contra un Moodle de mentira. Van a la rama «capturas».
+      # Después de publicar y sin cortar nada si fallan: Robolectric se baja medio Android de
+      # Maven Central, que a veces lo corta por exceso de peticiones.
+      - name: Capturas de pantalla y prueba de la app entera
         id: capturas
         continue-on-error: true
-        run: ./gradlew testDebugUnitTest -Proborazzi.test.record=true -Pcapturas=true --tests '*CapturasTest*' --stacktrace
+        run: >
+          ./gradlew testDebugUnitTest -Proborazzi.test.record=true -Pcapturas=true
+          --tests '*CapturasTest*' --tests '*AppIntegracionTest*' --stacktrace
 
       # Aunque falle alguna captura se publican las demás, con el informe de los tests para
       # ver cuál falló y por qué.
@@ -269,6 +274,7 @@ jobs:
           set -e
           mkdir -p app/build/capturas
           cp app/build/test-results/testDebugUnitTest/TEST-*CapturasTest.xml app/build/capturas/resultado.xml 2>/dev/null || true
+          cp app/build/test-results/testDebugUnitTest/TEST-*AppIntegracionTest.xml app/build/capturas/integracion.xml 2>/dev/null || true
           cd app/build/capturas
           ls
           git init -q

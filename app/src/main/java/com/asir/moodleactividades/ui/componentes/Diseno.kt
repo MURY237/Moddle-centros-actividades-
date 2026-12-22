@@ -79,6 +79,8 @@ fun CabeceraPantalla(
     modifier: Modifier = Modifier,
     subtitulo: String? = null,
     alVolver: (() -> Unit)? = null,
+    /** Un título largo que no se puede cortar, como el de una asignatura: más pequeño y en dos líneas. */
+    tituloLargo: Boolean = false,
     acciones: @Composable RowScope.() -> Unit = {}
 ) {
     Row(
@@ -102,9 +104,9 @@ fun CabeceraPantalla(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = titulo,
-                style = MaterialTheme.typography.headlineSmall,
+                style = if (tituloLargo) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
+                maxLines = if (tituloLargo) 2 else 1,
                 overflow = TextOverflow.Ellipsis
             )
             if (!subtitulo.isNullOrBlank()) {
@@ -367,7 +369,8 @@ fun IconoTonal(
 fun BarraProgreso(
     progreso: Float,
     modifier: Modifier = Modifier,
-    tono: Tono = Tono.INFO
+    tono: Tono = Tono.INFO,
+    color: Color = tono.colores().contenido
 ) {
     LinearProgressIndicator(
         progress = { progreso.coerceIn(0f, 1f) },
@@ -375,7 +378,7 @@ fun BarraProgreso(
             .fillMaxWidth()
             .height(6.dp)
             .clip(RoundedCornerShape(50)),
-        color = tono.colores().contenido,
+        color = color,
         trackColor = MaterialTheme.colorScheme.surfaceVariant,
         strokeCap = StrokeCap.Round,
         // Una sola línea continua: el hueco y el punto final de Material 3 aquí solo estorban.

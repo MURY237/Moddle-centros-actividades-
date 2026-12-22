@@ -2,10 +2,9 @@
 
 Desarrollada por **Mury237**.
 
-Aplicación Android que muestra las actividades de un Moodle de centro educativo
-(Moodle Centros, Moodle propio del instituto, etc.) clasificadas en **pendientes**,
-**entregadas** y **no entregadas**, agrupadas por plazo: hoy, próximos 7 días,
-próximos 30 días y más adelante.
+Aplicación Android para seguir un Moodle de centro educativo (Moodle Centros, Moodle propio
+del instituto, etc.) sin entrar en él: qué hay que entregar y cuándo, los apuntes y los
+anuncios de cada asignatura, las notas y todo lo que cambia. Se puede consultar sin conexión.
 
 ## Cómo accede a los datos
 
@@ -42,38 +41,75 @@ Para generar un token manualmente en Moodle:
 
 ## Qué hace
 
-- Clasifica las actividades en pendientes, entregadas y no entregadas.
-- Las agrupa por plazo y permite filtrar por estado, por rango de fechas y por asignatura.
-- Muestra la calificación de las tareas ya corregidas, con la nota máxima de cada una.
-- Guarda la última carga correcta: al abrir la app se ven las actividades al
-  instante, y si el centro no responde sale un aviso indicando de cuándo son los
-  datos, en lugar de una pantalla vacía.
-- Avisa con notificaciones de las entregas próximas, de las actividades recién
-  publicadas y de las notas que acaba de subir o corregir el profesorado (con la nota,
-  si aprueba, el comentario del profesor y el total del curso), con la antelación,
-  la frecuencia y la hora que elija el usuario.
-- Apunta en «Avisos › Movimientos» todo lo que cambia en Moodle de una consulta a otra:
-  notas nuevas, corregidas o publicadas, comentarios, actividades nuevas o retiradas,
-  plazos que se mueven y entregas.
-- Guarda los demás avisos en «Avisos › Avisos», para poder consultarlos aunque se haya
-  descartado la notificación del sistema.
-- Guarda el horario de clase en PDF o imagen y lo muestra con zoom, sin conexión.
-- Guarda los horarios del autobús y dice cuánto falta para el siguiente.
-- Abre la ficha de cada tarea con su enunciado y sus documentos adjuntos, que se
-  descargan y se abren desde la propia app, sin entrar en Moodle.
+Cinco pestañas (desde la 3.0). «Atrás» deshace el camino y termina en Inicio.
+
+| Pestaña | Qué hay |
+|---|---|
+| **Inicio** | Lo siguiente que hay que entregar y cuánto queda, los próximos 7 días, lo que ha cambiado, las últimas notas y el próximo autobús |
+| **Tareas** | Lista por plazo o calendario mensual, con filtro por asignatura y estado. La ficha enseña el enunciado, los adjuntos, lo que entregaste y lo que devolvió el profesor |
+| **Asignaturas** | Los temas de cada una con sus apuntes, enlaces y actividades, el tablón de anuncios y un buscador |
+| **Notas** | Últimas notas, evolución y media de cada asignatura y qué hace falta para aprobar |
+| **Más** | Avisos y movimientos, faltas, horario y autobús, grupos, NetAcad y ajustes |
+
+Además:
+
+- Guarda la última carga correcta: al abrir la app se ve todo al instante y, si el centro no
+  responde, un aviso dice de cuándo son los datos en lugar de una pantalla vacía.
+- Avisa de entregas próximas, notas, anuncios del profesorado, apuntes y actividades nuevas,
+  con la antelación, la frecuencia y la hora que se elijan. Cada aviso abre su ficha.
+- Apunta en «Movimientos» todo lo que cambia en Moodle de una consulta a otra.
+- Tiene un **widget** con las próximas entregas y exámenes, y **accesos directos** al mantener
+  pulsado el icono: tareas, apuntes, notas y horario.
+- Añade cualquier entrega al calendario del móvil.
+- Tema claro, oscuro o el del móvil y, desde Android 12, los colores del fondo de pantalla.
+
+### Tareas y calendario
+
+- **Pendiente** es lo que todavía se puede hacer: lo que está en plazo y lo que ha vencido
+  pero el profesor admite con retraso (la fecha de corte de la tarea), que sale el primero.
+- El plazo es el de cada alumno: si el profesor ha dado una **prórroga**, cuenta esa.
+- El calendario enseña cada día las entregas de Moodle y, como cuadrados, los exámenes
+  apuntados en los grupos. Cada asignatura tiene su color, el mismo en toda la app.
+- La ficha pide a Moodle, al abrirla, qué se entregó (ficheros o texto), si se quedó en
+  borrador, el comentario de la corrección y los ficheros que ha devuelto el profesor.
+
+### Asignaturas
+
+La misma estructura de temas que en la web, con sus subsecciones (Moodle 4.5 o posterior). Un
+documento se baja y se abre al tocarlo; una tarea o un cuestionario abre su ficha. Lo que ha
+aparecido o cambiado desde la última visita lleva la etiqueta «Nuevo». El buscador encuentra
+asignaturas, temas, recursos y ficheros, sin tildes ni mayúsculas y también sin conexión.
+
+Los anuncios son los del foro de avisos de cada asignatura, el que solo escribe el profesorado.
+
+### Notas
+
+- La evolución y la media de cada asignatura, con todas las notas llevadas a 10. Una nota
+  oculta sale en la gráfica, pero no cuenta en la media: aún puede cambiar.
+- **«Para terminar con un…»** dice qué media hace falta en lo que queda por calificar. Es
+  orientativo: supone que todo vale lo mismo, porque Moodle no dice cuánto pesará cada cosa.
 
 ## Funciones de la API usadas
 
 | Función | Uso |
 |---|---|
+| `tool_mobile_call_external_functions` | Agrupar hasta diez llamadas en una petición, como la app oficial |
 | `core_webservice_get_site_info` | Validar el token y leer el nombre del usuario |
+| `core_enrol_get_users_courses` | Las asignaturas, tengan o no actividades |
+| `core_course_get_contents` | Los temas de cada asignatura con sus materiales |
+| `mod_forum_get_forums_by_courses`, `mod_forum_get_forum_discussions` | Los anuncios del profesorado |
 | `mod_assign_get_assignments` | Listar las tareas, su enunciado y sus adjuntos |
-| `mod_assign_get_submission_status` | Saber si cada tarea está entregada y calificada |
+| `mod_assign_get_grades` | Las notas de muchas tareas a la vez, si el centro no abre el libro |
+| `mod_assign_get_submission_status` | Si cada tarea está entregada y calificada, su prórroga, lo entregado y lo devuelto |
 | `gradereport_user_get_grade_items` | Leer la calificación de cada tarea y el comentario del profesor |
 | `mod_quiz_get_quizzes_by_courses` | Listar los cuestionarios (exámenes tipo test), hechos o no |
 | `mod_quiz_get_user_attempts` | Saber si un cuestionario está hecho |
 | `mod_quiz_get_user_best_grade` | Leer la nota de un cuestionario |
 | `core_calendar_get_action_events_by_timesort` | Añadir otras actividades con fecha |
+
+Con cien tareas, una carga completa eran más de cien peticiones y ahora son unas veinte. Si el
+centro no abre la llamada agrupada, se hacen de una en una, como antes. Moodle corta cada lote en la primera
+llamada que falla: las que faltan se piden otra vez en un lote nuevo.
 
 ## Cuestionarios (exámenes tipo test)
 
@@ -114,19 +150,23 @@ guardada de las actividades queda la URL limpia, sin credencial alguna.
 
 ## Avisos
 
-Hay cinco canales de notificación independientes, para poder silenciar uno sin perder
+Hay siete canales de notificación independientes, para poder silenciar uno sin perder
 los otros. Todos llegan con la app cerrada:
 
 | Canal | Cuándo avisa | Cada cuánto se mira |
 |---|---|---|
 | Notas | Nota nueva, corregida o publicada (estaba oculta) y comentarios del profesor | Cada hora (30 min, 2 h o con las demás) |
+| Anuncios del profesorado | Se publica algo en el foro de avisos de una asignatura | Con las notas |
 | Entregas próximas | La tarea sigue sin entregar y su plazo entra en la antelación elegida | De 1 vez al día a cada hora |
+| Apuntes y materiales | Aparece un material, se abre uno que tenía candado o se vuelve a subir un fichero | Igual |
 | Actividades nuevas | Aparece una tarea, cuestionario o foro que no estaba | Igual |
 | Otros movimientos de Moodle | Cambia un plazo, una entrega vuelve a estar pendiente o se retira una actividad | Igual |
 | Grupos: chat y exámenes | Alguien escribe en el chat o apunta un examen en uno de tus grupos | Cada 15 minutos |
 
-Las notas se miran aparte con una consulta ligera (solo el libro de calificaciones, una
-petición por asignatura), por eso pueden ir cada hora sin gastar batería. Cada aviso de
+Las notas y los anuncios se miran aparte con una consulta ligera (el libro de calificaciones y
+los foros de avisos: media docena de peticiones), por eso pueden ir cada hora sin gastar
+batería. Si Moodle anula el acceso, la app lo dice una vez con una notificación: antes los
+avisos dejaban de llegar sin más. Cada aviso de
 nota dice la nota sobre cuánto es («Nota nueva: 8,50 / 10»), si aprueba, el comentario del
 profesor y cómo queda el total del curso, suena y asoma por arriba, y al tocarlo abre la
 ficha de esa nota. Si llegan varias a la vez van juntas y suenan una sola vez.
@@ -134,12 +174,15 @@ ficha de esa nota. Si llegan varias a la vez van juntas y suenan una sola vez.
 ### Movimientos
 
 Cada vez que la app consulta Moodle, al refrescar en pantalla o en segundo plano, compara
-con la consulta anterior y apunta lo que ha cambiado en «Avisos › Movimientos», con
-filtros por notas, actividades, plazos y entregas. Tocar un movimiento abre su ficha.
+con la consulta anterior y apunta lo que ha cambiado en «Movimientos» (la campana de Inicio o
+«Más › Avisos y movimientos»), con filtros por notas, anuncios, material, actividades, plazos y
+entregas. Tocar un movimiento abre su ficha.
 
 | Movimiento | Avisa |
 |---|---|
 | Nota nueva, cambiada o publicada; comentario nuevo del profesor | Sí (canal Notas) |
+| Anuncio nuevo del profesorado | Sí (canal Anuncios del profesorado) |
+| Material nuevo o actualizado (varios de una asignatura, en un solo aviso) | Sí (canal Apuntes y materiales) |
 | Actividad nueva (varias de una asignatura, en un solo aviso) | Sí (canal Actividades nuevas) |
 | Plazo ampliado o adelantado, entrega que vuelve a estar pendiente, actividad retirada, nota retirada | Sí (canal Otros movimientos) |
 | Entrega registrada o intento terminado, nota ocultada, total del curso que cambia solo | No, solo se apunta |
@@ -147,7 +190,11 @@ filtros por notas, actividades, plazos y entregas. Tocar un movimiento abre su f
 Cada calificación se reconoce por el enlace de su actividad, no solo por el nombre: una
 asignatura puede tener dos que se llaman igual (la tarea para subir el examen y la nota del
 examen), y la 2.11 las cruzaba y apuntaba una «Nota retirada» en cada comprobación. La
-2.11.1 lo corrige y borra esas repeticiones del registro.
+2.11.1 lo corrige y borra esas repeticiones del registro. Desde la 3.0 cada una tiene también
+su propia ficha y sus propias correcciones a mano.
+
+Un material se da por actualizado cuando cambia alguno de sus ficheros, y no cuando cambia su
+enlace: Moodle lo renueva aunque el profesor solo toque la descripción.
 
 La comparación se hace antes de guardar la carga nueva: hasta la 2.10, si el alumno abría
 la app y refrescaba antes que la comprobación de fondo, la novedad se perdía y no avisaba.
@@ -196,7 +243,7 @@ Sin estos pasos todo sigue funcionando con la comprobación de cada 15 minutos.
 
 Muchos móviles (Xiaomi, Samsung, Huawei…) retrasan o cortan el trabajo en segundo plano
 para ahorrar batería, y entonces los avisos solo llegan al abrir la app. En
-*Avisos → Ajustes* hay una fila que dice si la app tiene esa restricción y, al tocarla,
+*Más → Ajustes* hay una fila que dice si la app tiene esa restricción y, al tocarla,
 pide quitarla.
 
 La nota nueva se detecta comparando la consulta de calificaciones con la copia de la
@@ -204,8 +251,8 @@ anterior. Lo que aparece por primera vez no genera aviso de nota: eso es una act
 nueva, y si contara, la primera sincronización avisaría del curso entero de golpe. El
 total del curso también queda fuera, porque se mueve con cada nota y duplicaría el aviso.
 
-Todo lo notificado queda en la pestaña «Avisos», con un contador de no leídos en la barra
-inferior. Se guardan los últimos cien y cada uno abre su actividad en Moodle.
+Todo lo notificado queda en «Avisos», con un contador de no leídos en la campana de Inicio. Se
+guardan los últimos cien y cada uno abre su actividad en Moodle.
 
 ## Faltas de asistencia
 
@@ -304,7 +351,8 @@ las actividades, las notas, las faltas y los avisos. Cada pantalla decide si le 
 última carga correcta tiene menos de un minuto, no repite la consulta. Ese tope no es
 cosmético —los cortafuegos de los centros cortan por exceso de peticiones seguidas y la
 pantalla se quedaría vacía—, pero es lo bastante corto para que al abrir la app se vea el
-estado real.
+estado real. Los contenidos de las asignaturas, que son respuestas largas y cambian poco, se
+releen pasados quince minutos o al abrir una.
 
 Las faltas solo se refrescan solas si hay una sesión de Séneca guardada. El refresco
 trabaja en un navegador diminuto detrás de la lista: el alumno sigue viendo sus faltas
@@ -316,8 +364,8 @@ plantarle un formulario es peor que no actualizar. Séneca solo ocupa la pantall
 acceso se pide a mano. Lo que aparezca de nuevo
 se apunta además en «Avisos».
 
-La app **nunca ve ni guarda la contraseña**: la sesión vive en las cookies del navegador
-incrustado, y el botón «Borrar faltas y cerrar la sesión de Séneca» las elimina junto con
+Si no se guarda la cuenta (ver arriba), la app **nunca ve la contraseña**: la sesión vive en las
+cookies del navegador incrustado, y el botón «Borrar faltas y cerrar la sesión de Séneca» las elimina junto con
 los datos guardados. Nada sale del teléfono.
 
 Si Séneca cambia la página, el guion deja de encontrar la tabla y lo dice, mostrando los
@@ -400,13 +448,14 @@ está.
 Una asignatura sin nada dentro sale igual: en «Tareas» se puede elegir en el filtro y
 explica que aún no tiene actividades, y en «Notas» aparece como «Todavía sin actividades
 evaluables». Si el centro no responde a esa consulta se conserva la lista anterior, en vez
-de quedarse sin asignaturas.
+de quedarse sin asignaturas. Las que han terminado, o el alumno ha ocultado en Moodle, quedan
+aparte al final de «Asignaturas».
 
 ## El autobús
 
 Para quien viene de un pueblo, la pregunta diaria no es solo qué hay que entregar, sino si
-da tiempo a coger el autobús. La pestaña «Horario» tiene por eso dos vistas: las clases y el
-autobús.
+da tiempo a coger el autobús. «Más › Horario» tiene por eso dos vistas, las clases y el
+autobús, y la próxima salida sale también en Inicio.
 
 Los horarios los escribe el alumno —no hay ninguna API de transporte que valga para todos
 los pueblos— y se guardan en el móvil, así que funciona sin conexión. Se apuntan por
@@ -432,13 +481,10 @@ que uno no pisa al otro.
 2. **No entregada**: no hay entrega y la fecha límite ya pasó.
 3. **Pendiente**: el resto, incluidos los borradores (`draft`) sin enviar.
 
-El filtro temporal recorta solo lo que aún no ha vencido, y tiene dos excepciones, las dos
-por el mismo motivo: lo que sigue estando por hacer no debe esconderse.
-
-- Una tarea **caducada sin entregar** aparece aunque filtres por «7 días».
-- Una tarea **sin fecha límite** aparece con cualquier filtro. No vence nunca, así que
-  ningún recorte temporal puede dejarla fuera; va a su propio grupo, «Sin fecha límite»,
-  al final de la lista.
+En la lista, lo que queda por hacer va agrupado por plazo con lo más próximo delante, y lo que
+no tiene fecha límite, en su propio grupo al final. Lo ya pasado va por meses, con lo último
+delante. Una tarea vencida que el profesor aún admite con retraso cuenta como pendiente, porque
+todavía se puede entregar.
 
 ## Privacidad y seguridad
 
@@ -455,6 +501,14 @@ por el mismo motivo: lo que sigue estando por hacer no debe esconderse.
 - **APK publicado:** no es depurable. Hasta la 2.5 lo era, y con el móvil conectado por
   USB se podía entrar en los datos de la app; la CI ya no publica uno que lo sea, ni uno
   firmado con la clave pública del repositorio.
+- **Apuntes y anuncios guardados:** en ficheros propios de la app, sin el token en los
+  enlaces. Los textos del profesorado se guardan sin guiones ni imágenes incrustadas, y solo se
+  abren enlaces a páginas web, a correos y a ficheros del propio Moodle.
+- **Widget:** enseña el nombre de las próximas entregas en la pantalla de inicio del móvil, y
+  por eso solo está si el alumno lo pone. No pregunta nada a Moodle ni está exportado.
+- **Otra persona en el mismo móvil:** al caducar la sesión se conservan las copias para no
+  perderlas al volver a entrar, pero si entra otro alumno se borran antes. Y lo que Moodle
+  conteste a una sesión ya cerrada no se guarda.
 - **Componentes exportados:** solo dos, y CI falla si aparece otro: la pantalla principal
   (icono y vuelta del acceso de Moodle) y el receptor de Firebase, al que llama Google Play
   Services desde fuera y que protege un permiso que solo tiene Google. Desde la 2.8.1 se
@@ -488,9 +542,9 @@ por el mismo motivo: lo que sigue estando por hacer no debe esconderse.
 - **Actualizaciones:** solo se bajan de las releases de este repositorio, se comprueba
   la huella SHA-256 que publica GitHub, el archivo no se da por bueno hasta que está
   completo y solo se instala si es esta misma app.
-- **Cerrar sesión** borra el token, las copias de tareas y notas, lo corregido a mano
-  de las notas y lo marcado como entregado, los adjuntos, el historial de avisos y las
-  notificaciones de la barra.
+- **Cerrar sesión** borra el token, las copias de tareas, notas, apuntes y anuncios, lo
+  corregido a mano de las notas y lo marcado como entregado, los adjuntos, el historial de
+  avisos y las notificaciones de la barra, y vacía el widget.
   Séneca, NetAcad y los grupos se desconectan desde su propia pantalla, y cada uno
   borra solo lo suyo.
 
@@ -583,15 +637,16 @@ app/src/main/java/com/asir/moodleactividades/
 ├── MainActivity.kt                    Arranque, enlace de iDEA y acceso o app
 ├── data/          Moodle (net/), Séneca (seneca/), NetAcad (netacad/), grupos (grupos/),
 │                  almacenes locales y preferencias cifradas
-├── domain/        Lógica pura: clasificar, agrupar, detectar movimientos, horarios… (con tests)
+├── domain/        Lógica pura: clasificar, agenda, estadísticas, detectar cambios… (con tests)
 ├── notificaciones/ Trabajo periódico y notificaciones
+├── widget/        El widget de próximas entregas
 └── ui/
-    ├── PantallaPrincipal.kt  Barra inferior y sección elegida
-    ├── navegacion/           Secciones y barra
-    ├── componentes/          Sistema de diseño: cabecera, tarjeta, avisos, filas, métricas…
-    ├── theme/                Colores, tonos de estado, tipografía y formas
-    └── actividades/, notas/, faltas/, netacad/, avisos/, horario/, bus/,
-        grupos/, ajustes/, acercade/, login/
+    ├── PantallaPrincipal.kt  Barra inferior, sección elegida y fichas que se abren sobre cualquiera
+    ├── navegacion/           Secciones, recorrido («atrás») y barra
+    ├── componentes/          Sistema de diseño: cabecera, tarjeta, avisos, filas, calendario…
+    ├── theme/                Colores, el de cada asignatura, tonos de estado, tipografía y formas
+    └── inicio/, actividades/, asignaturas/, notas/, mas/, avisos/, faltas/, horario/,
+        bus/, grupos/, netacad/, ajustes/, acercade/, login/
 ```
 
 Cada pantalla se divide en dos: `XxxScreen`, que conecta con su ViewModel, y
@@ -604,15 +659,34 @@ Un solo acento azul, grises fríos y cinco tonos de estado (neutro, información
 éxito, aviso, peligro) que se usan igual en todas las pantallas, con modo claro y
 oscuro. Los componentes comunes están en `ui/componentes/Diseno.kt`.
 
-La app solo se compila en CI, así que CI también pinta cada pantalla con
-[Roborazzi](https://github.com/takahirom/roborazzi) y Robolectric
-(`CapturasTest.kt`) y publica los PNG en la rama
-[`capturas`](../../tree/capturas). En local:
+Los colores de las asignaturas están comprobados para que se distingan también con
+daltonismo y tengan contraste en claro y en oscuro.
+
+CI pinta cada pantalla con [Roborazzi](https://github.com/takahirom/roborazzi) y Robolectric
+(`CapturasTest.kt`) y publica los PNG en la rama [`capturas`](../../tree/capturas). En local:
 
 ```bash
 ./gradlew testDebugUnitTest -Proborazzi.test.record=true -Pcapturas=true --tests '*CapturasTest*'
 # quedan en app/build/capturas/
 ```
+
+### Pruebas de la app entera
+
+`AppIntegracionTest.kt` abre la app en Robolectric contra un Moodle de mentira, que contesta
+con la forma de las respuestas de Moodle 4: entra, recorre las pantallas, toca las
+notificaciones y comprueba lo que se guarda y lo que se avisa. Como las capturas, va aparte de
+los tests normales:
+
+```bash
+./gradlew testDebugUnitTest -Proborazzi.test.record=true -Pcapturas=true --tests '*AppIntegracionTest*'
+```
+
+### Informe de tu Moodle
+
+Cada centro monta Moodle a su manera. *Más → Ajustes → Informe de tu Moodle* resume cómo está
+el tuyo: versión, qué funciones abre, qué tipos de recursos y de notas hay en cada asignatura y
+qué falla. Sale **sin nombres, notas, enlaces ni datos de nadie**, para poder copiarlo y
+enseñarlo cuando algo no aparece en la app.
 
 ## Limitaciones conocidas
 
@@ -624,9 +698,8 @@ La app solo se compila en CI, así que CI también pinta cada pantalla con
 
 ## Trabajos de Cisco NetAcad
 
-Desde la cabecera de «Tareas», el botón **Trabajos de Cisco NetAcad** abre la misma vista que
-Moodle —pendientes, fuera de plazo y hechos, agrupados por plazo— con los trabajos de
-netacad.com.
+**Más → NetAcad** (y el acceso de Inicio) abre los trabajos de netacad.com clasificados como los
+de Moodle: pendientes, fuera de plazo y hechos, agrupados por plazo.
 
 Cisco **no publica ninguna API para alumnos**, así que se hace como con Séneca: se lee la
 página dentro de la sesión que abre el propio alumno.
@@ -675,8 +748,9 @@ Limitaciones:
 
 ## Grupos: chat y calendario de exámenes
 
-La pestaña **Grupos** permite crear un grupo para la clase, pasar su **código de
-invitación** y, dentro, tener un **chat** y un **calendario de exámenes** compartido.
+**Más → Grupos** permite crear un grupo para la clase, pasar su **código de invitación** y,
+dentro, tener un **chat** y un **calendario de exámenes** compartido. Los exámenes salen también
+en Inicio, en el calendario de Tareas y en el widget.
 
 - Cada móvil entra con una **cuenta anónima**: nadie da correo ni nombre real. En cada grupo
   se elige un **apodo**, que es lo único que ven los demás.

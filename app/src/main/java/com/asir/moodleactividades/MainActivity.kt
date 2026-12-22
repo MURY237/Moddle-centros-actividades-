@@ -1,10 +1,13 @@
 package com.asir.moodleactividades
 
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -16,7 +19,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.asir.moodleactividades.data.TemaApp
 import com.asir.moodleactividades.data.net.SsoLogin
 import com.asir.moodleactividades.ui.PantallaPrincipal
 import com.asir.moodleactividades.ui.login.LoginScreen
@@ -44,7 +49,21 @@ class MainActivity : ComponentActivity() {
         }
         val dependencias = (application as AppActividades).dependencias
         setContent {
-            MoodleActividadesTheme {
+            val aspecto by dependencias.aspecto.estado.collectAsStateWithLifecycle()
+            val oscuro = when (aspecto.tema) {
+                TemaApp.SISTEMA -> isSystemInDarkTheme()
+                TemaApp.CLARO -> false
+                TemaApp.OSCURO -> true
+            }
+            // Los iconos de la barra de estado van con el tema de la app, que puede no ser el
+            // del móvil: si no, en oscuro se quedarían negros sobre negro.
+            LaunchedEffect(oscuro) {
+                enableEdgeToEdge(
+                    statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { oscuro },
+                    navigationBarStyle = SystemBarStyle.auto(VELO_CLARO, VELO_OSCURO) { oscuro }
+                )
+            }
+            MoodleActividadesTheme(oscuro = oscuro, coloresDelMovil = aspecto.coloresDelMovil) {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     App(
                         dependencias = dependencias,
@@ -69,12 +88,12 @@ class MainActivity : ComponentActivity() {
         intent?.data?.takeIf { it.scheme in SsoLogin.ESQUEMAS_ACEPTADOS }?.toString()
 
     /**
-     * Solo pestañas: una notificación no debe poder abrir a ciegas cualquier pantalla. La
-     * clave solo busca una ficha entre lo ya cargado; si no la encuentra, no pasa nada.
+     * Una notificación no debe poder abrir a ciegas cualquier pantalla. La clave solo busca
+     * una ficha entre lo ya cargado; si no la encuentra, no pasa nada.
      */
     private fun destinoDe(intent: Intent?): Destino? {
         val seccion = intent?.getStringExtra(EXTRA_SECCION)
-            ?.let { nombre -> Seccion.PESTANAS.firstOrNull { it.name == nombre } }
+            ?.let { nombre -> Seccion.DESDE_AVISOS.firstOrNull { it.name == nombre } }
             ?: return null
         val clave = intent.getStringExtra(EXTRA_CLAVE)?.takeIf { it.isNotBlank() && it.length <= MAX_CLAVE }
         return Destino(seccion, clave)
@@ -84,6 +103,10 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_SECCION = "seccion"
         const val EXTRA_CLAVE = "clave"
         private const val MAX_CLAVE = 500
+
+        // Los mismos que pone Android por defecto detrás de los tres botones.
+        private val VELO_CLARO = Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
+        private val VELO_OSCURO = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
     }
 }
 

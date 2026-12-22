@@ -10,16 +10,18 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.asir.moodleactividades.data.ActividadesRepository
 import com.asir.moodleactividades.data.AjustesAvisos
+import com.asir.moodleactividades.data.AlmacenContenidos
 import com.asir.moodleactividades.data.CacheActividades
 import com.asir.moodleactividades.data.CacheCalificaciones
 import com.asir.moodleactividades.data.PreferenciasAvisos
+import com.asir.moodleactividades.data.RepositorioContenidos
 import com.asir.moodleactividades.data.SesionStore
 import java.util.concurrent.TimeUnit
 
 /**
- * Mira solo el libro de calificaciones: una consulta por asignatura, frente a las cientos
- * de la comprobación completa. Por eso puede ir cada hora y una nota se sabe enseguida, sin
- * esperar a las 6 horas de la completa.
+ * Mira solo los libros de calificaciones y los foros de avisos: media docena de peticiones.
+ * Por eso puede ir cada hora, y una nota o un anuncio se saben enseguida, sin esperar a la
+ * comprobación completa. Conserva el nombre con el que se programó en la 2.11.
  */
 class NotasWorker(
     contexto: Context,
@@ -30,16 +32,24 @@ class NotasWorker(
         val contexto = applicationContext
         val sesionStore = SesionStore(contexto)
         if (sesionStore.leer() == null) return Result.success()
-        if (!PreferenciasAvisos(contexto).leer().avisarNotas) return Result.success()
 
-        val repositorio = ActividadesRepository(
-            sesionStore,
-            CacheActividades(contexto),
-            CacheCalificaciones(contexto),
-            AvisadorMovimientos(contexto)
-        )
+        val ajustes = PreferenciasAvisos(contexto).leer()
+        val avisador = AvisadorMovimientos(contexto)
         // Si falla, la siguiente vuelta lo intenta de nuevo: reintentar antes no adelanta nada.
-        runCatching { repositorio.cargarCalificaciones() }
+        if (ajustes.avisarNotas) {
+            val repositorio = ActividadesRepository(
+                sesionStore,
+                CacheActividades(contexto),
+                CacheCalificaciones(contexto),
+                avisador
+            )
+            runCatching { repositorio.cargarCalificaciones() }
+                .onFailure { SesionCaducada.avisarSiLoEs(contexto, it) }
+        }
+        if (ajustes.avisarAnuncios) {
+            runCatching { RepositorioContenidos(sesionStore, AlmacenContenidos(contexto), avisador).cargarAnuncios() }
+                .onFailure { SesionCaducada.avisarSiLoEs(contexto, it) }
+        }
         return Result.success()
     }
 
@@ -50,7 +60,7 @@ class NotasWorker(
         private const val MINIMO_MINUTOS = 15L
 
         fun programar(contexto: Context, ajustes: AjustesAvisos, reprogramar: Boolean) {
-            if (!ajustes.avisarNotas || ajustes.minutosNotas <= 0) {
+            if (!ajustes.algunoRapido || ajustes.minutosNotas <= 0) {
                 cancelar(contexto)
                 return
             }

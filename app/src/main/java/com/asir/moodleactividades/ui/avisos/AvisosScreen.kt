@@ -2,6 +2,7 @@ package com.asir.moodleactividades.ui.avisos
 
 import android.content.Intent
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,7 +17,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.NoteAdd
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.ErrorOutline
@@ -27,6 +30,7 @@ import androidx.compose.material.icons.filled.Grade
 import androidx.compose.material.icons.filled.NewReleases
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.NotificationsNone
+import androidx.compose.material.icons.filled.PublishedWithChanges
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SwapHoriz
@@ -35,7 +39,6 @@ import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -54,6 +57,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -61,10 +65,12 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.asir.moodleactividades.data.Aviso
 import com.asir.moodleactividades.data.TipoAviso
+import com.asir.moodleactividades.domain.Contenidos
 import com.asir.moodleactividades.domain.Movimiento
 import com.asir.moodleactividades.domain.TextosMovimiento
 import com.asir.moodleactividades.domain.TipoMovimiento
 import com.asir.moodleactividades.ui.componentes.CabeceraPantalla
+import com.asir.moodleactividades.ui.componentes.ChipFiltro
 import com.asir.moodleactividades.ui.componentes.EntreFiltros
 import com.asir.moodleactividades.ui.componentes.Espacio
 import com.asir.moodleactividades.ui.componentes.EstadoVacio
@@ -83,7 +89,8 @@ data class AccionesAvisos(
     val cambiarVista: (VistaAvisos) -> Unit = {},
     val cambiarFiltro: (FiltroMovimientos) -> Unit = {},
     /** Lleva a la ficha de la nota o de la actividad del movimiento. */
-    val abrirMovimiento: (Movimiento) -> Unit = {}
+    val abrirMovimiento: (Movimiento) -> Unit = {},
+    val volver: () -> Unit = {}
 )
 
 @Composable
@@ -91,6 +98,7 @@ fun AvisosScreen(
     viewModel: AvisosViewModel,
     alAbrirAjustes: () -> Unit,
     alAbrirMovimiento: (Movimiento) -> Unit,
+    alVolver: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
@@ -108,7 +116,8 @@ fun AvisosScreen(
             },
             cambiarVista = viewModel::cambiarVista,
             cambiarFiltro = viewModel::cambiarFiltro,
-            abrirMovimiento = alAbrirMovimiento
+            abrirMovimiento = alAbrirMovimiento,
+            volver = alVolver
         ),
         modifier = modifier
     )
@@ -141,15 +150,15 @@ fun AvisosContenido(
                     1 -> "1 notificación guardada"
                     else -> "$cantidad notificaciones guardadas"
                 }
-            }
+            },
+            alVolver = acciones.volver
         ) {
             if (cantidad > 0) {
                 IconButton(onClick = { confirmarVaciado = true }) {
                     Icon(Icons.Default.DeleteSweep, contentDescription = "Vaciar la lista")
                 }
             }
-            // Los ajustes de los avisos viven junto a los avisos: así la barra de abajo
-            // tiene sitio para Grupos sin pasar de seis pestañas.
+            // Qué se avisa y qué no se decide al lado de los propios avisos.
             IconButton(onClick = acciones.abrirAjustes) {
                 Icon(Icons.Default.Settings, contentDescription = "Ajustes")
             }
@@ -231,8 +240,8 @@ private fun ListaMovimientos(estado: AvisosUiState, acciones: AccionesAvisos, ah
             icono = Icons.Default.SwapHoriz,
             titulo = "Sin movimientos todavía",
             detalle = "Cada vez que la app consulta Moodle, también en segundo plano, apunta aquí " +
-                "lo que ha cambiado desde la vez anterior: notas nuevas o corregidas, comentarios " +
-                "del profesor, actividades nuevas o retiradas, plazos que se mueven y entregas.",
+                "lo que ha cambiado desde la vez anterior: notas nuevas o corregidas, comentarios, " +
+                "anuncios, apuntes nuevos, actividades, plazos que se mueven y entregas.",
             modifier = Modifier.padding(top = Espacio.xxl)
         )
         return
@@ -245,11 +254,7 @@ private fun ListaMovimientos(estado: AvisosUiState, acciones: AccionesAvisos, ah
         horizontalArrangement = EntreFiltros
     ) {
         FiltroMovimientos.entries.forEach { filtro ->
-            FilterChip(
-                selected = estado.filtro == filtro,
-                onClick = { acciones.cambiarFiltro(filtro) },
-                label = { Text(filtro.etiqueta) }
-            )
+            ChipFiltro(filtro.etiqueta, elegido = estado.filtro == filtro, alPulsar = { acciones.cambiarFiltro(filtro) })
         }
     }
 
@@ -298,6 +303,40 @@ private fun ListaMovimientos(estado: AvisosUiState, acciones: AccionesAvisos, ah
 /** Lleva a su ficha, o al menos a su pestaña, dentro de la app. */
 private val Movimiento.tieneFicha: Boolean
     get() = claveDestino != null || enNotas || (tipo == TipoMovimiento.ACTIVIDAD_NUEVA && cantidad > 1)
+
+/** Un movimiento en dos líneas, para el resumen de Inicio. */
+@Composable
+fun FilaMovimiento(movimiento: Movimiento, ahora: Long, alPulsar: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = alPulsar)
+            .padding(horizontal = Espacio.l, vertical = Espacio.m),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconoTonal(iconoDe(movimiento.tipo), tonoDe(movimiento), tamano = 40.dp)
+        Column(modifier = Modifier.weight(1f).padding(start = Espacio.m)) {
+            Text(
+                text = TextosMovimiento.titulo(movimiento),
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                // Con el nombre entero de la asignatura no cabía cuándo ha sido.
+                text = listOfNotNull(
+                    Contenidos.siglas(movimiento.curso),
+                    movimiento.nombre.takeIf { movimiento.enNotas && movimiento.cantidad == 1 } ?: movimiento.contexto,
+                    haceCuanto(movimiento.momento, ahora).lowercase()
+                ).filter { it.isNotBlank() }.joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
 
 @Composable
 private fun TarjetaMovimiento(
@@ -385,6 +424,9 @@ private fun iconoDe(tipo: TipoMovimiento): ImageVector = when (tipo) {
     TipoMovimiento.NOTA_OCULTADA -> Icons.Default.VisibilityOff
     TipoMovimiento.NOTA_RETIRADA -> Icons.Default.ErrorOutline
     TipoMovimiento.TOTAL_CAMBIADO -> Icons.Default.TableChart
+    TipoMovimiento.ANUNCIO -> Icons.Default.Campaign
+    TipoMovimiento.MATERIAL_NUEVO -> Icons.AutoMirrored.Filled.NoteAdd
+    TipoMovimiento.MATERIAL_ACTUALIZADO -> Icons.Default.PublishedWithChanges
     TipoMovimiento.ACTIVIDAD_NUEVA -> Icons.Default.NewReleases
     TipoMovimiento.ACTIVIDAD_RETIRADA -> Icons.Default.Delete
     TipoMovimiento.PLAZO_CAMBIADO -> Icons.Default.Event
@@ -403,7 +445,12 @@ private fun tonoDe(movimiento: Movimiento): Tono = when (movimiento.tipo) {
         else -> Tono.INFO
     }
 
-    TipoMovimiento.COMENTARIO, TipoMovimiento.ACTIVIDAD_NUEVA -> Tono.INFO
+    TipoMovimiento.COMENTARIO,
+    TipoMovimiento.ANUNCIO,
+    TipoMovimiento.MATERIAL_NUEVO,
+    TipoMovimiento.MATERIAL_ACTUALIZADO,
+    TipoMovimiento.ACTIVIDAD_NUEVA -> Tono.INFO
+
     TipoMovimiento.NOTA_OCULTADA -> Tono.OCULTA
     TipoMovimiento.NOTA_RETIRADA,
     TipoMovimiento.TOTAL_CAMBIADO,

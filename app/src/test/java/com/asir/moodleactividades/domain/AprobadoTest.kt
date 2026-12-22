@@ -121,6 +121,18 @@ class AprobadoTest {
     }
 
     @Test
+    fun `lo corregido en una nota no toca a otra que se llame igual`() {
+        val tarea = nota("1,80").copy(url = "https://m.es/mod/assign/view.php?id=1")
+        val examen = nota("4,00").copy(url = "https://m.es/mod/quiz/view.php?id=2")
+        val nuevos = mapOf(tarea.identidad to AjusteNota(notaMaxima = 2.0))
+
+        assertEquals(2.0, nuevos.de(tarea)?.notaMaxima)
+        assertNull(nuevos.de(examen))
+        // Lo que se corrigió hasta la 2.11 está por asignatura y nombre, y sigue valiendo.
+        assertEquals(true, mapOf(tarea.clave to AjusteNota(aprobada = true)).de(tarea)?.aprobada)
+    }
+
+    @Test
     fun `las cifras se escriben con coma`() {
         assertEquals("2", Aprobado.cifra(2.0))
         assertEquals("1,5", Aprobado.cifra(1.5))

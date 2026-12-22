@@ -9,25 +9,30 @@ import com.asir.moodleactividades.data.EntregasManuales
 import com.asir.moodleactividades.data.net.MoodleException
 import com.asir.moodleactividades.domain.Actividad
 import com.asir.moodleactividades.domain.Adjunto
+import com.asir.moodleactividades.domain.ApartadoTareas
 import com.asir.moodleactividades.domain.Clasificador
+import com.asir.moodleactividades.domain.DetalleEntrega
 import com.asir.moodleactividades.domain.FiltroEstado
-import com.asir.moodleactividades.domain.RangoTiempo
-import com.asir.moodleactividades.domain.ResumenActividades
-import com.asir.moodleactividades.domain.SeccionActividades
+import com.asir.moodleactividades.domain.IntentoCuestionario
+import com.asir.moodleactividades.domain.ListaTareas
+import com.asir.moodleactividades.domain.TipoActividad
+import com.asir.moodleactividades.ui.componentes.DescargaUi
+import com.asir.moodleactividades.ui.componentes.EstadoDescarga
+import com.asir.moodleactividades.ui.mensajeDeError
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import retrofit2.HttpException
 import java.io.File
-import java.io.IOException
 
-enum class EstadoDescarga { PENDIENTE, DESCARGANDO, LISTA, ERROR }
+enum class VistaTareas { LISTA, CALENDARIO }
 
-data class DescargaUi(
-    val estado: EstadoDescarga = EstadoDescarga.PENDIENTE,
-    val archivo: File? = null
+/** Lo que se pide a Moodle al abrir una ficha; [cargando] mientras llega. */
+data class EntregaUi(
+    val cargando: Boolean = false,
+    val detalle: DetalleEntrega? = null,
+    val intentos: List<IntentoCuestionario> = emptyList()
 )
 
 data class ActividadesUiState(
@@ -35,14 +40,16 @@ data class ActividadesUiState(
     val nombreUsuario: String = "",
     val nombreSitio: String = "",
     val todas: List<Actividad> = emptyList(),
-    val secciones: List<SeccionActividades> = emptyList(),
-    val resumen: ResumenActividades = ResumenActividades(0, 0, 0),
+    /** La lista tal como se pinta, con el filtro y la asignatura elegidos. */
+    val apartados: List<ApartadoTareas> = emptyList(),
+    /** Cuántas hay de cada en la asignatura elegida. */
+    val cuentas: Map<FiltroEstado, Int> = emptyMap(),
     val asignaturas: List<String> = emptyList(),
     /** Lo que dice la matrícula, que incluye asignaturas que aún no tienen ni una actividad. */
     val matriculadas: List<String> = emptyList(),
     val asignatura: String? = null,
-    val filtroEstado: FiltroEstado = FiltroEstado.TODAS,
-    val rango: RangoTiempo = RangoTiempo.MES,
+    val filtroEstado: FiltroEstado = FiltroEstado.PENDIENTES,
+    val vista: VistaTareas = VistaTareas.LISTA,
     val error: String? = null,
     val sesionCaducada: Boolean = false,
     val datosDeCache: Boolean = false,
@@ -50,11 +57,17 @@ data class ActividadesUiState(
     val detalle: Actividad? = null,
     val descargas: Map<String, DescargaUi> = emptyMap(),
     /** Claves de lo que el alumno ha marcado como entregado. */
-    val marcadas: Set<String> = emptySet()
+    val marcadas: Set<String> = emptySet(),
+    /** Qué se entregó en cada tarea cuya ficha se ha abierto. */
+    val entregas: Map<String, EntregaUi> = emptyMap()
 ) {
     /** La actividad tal como se enseña: con la marca del alumno, si la tiene. */
     fun conMarca(actividad: Actividad): Actividad =
         Clasificador.aplicarMarcas(listOf(actividad), marcadas).first()
+
+    /** Las de la asignatura elegida, hechas o no: es lo que enseña el calendario. */
+    val deLaAsignatura: List<Actividad>
+        get() = Clasificador.aplicarMarcas(todas, marcadas).filter { asignatura == null || it.curso == asignatura }
 
     /** Hay algo que enseñar, pero es una copia guardada y la última consulta al centro falló. */
     val mostrandoDatosAntiguos: Boolean
@@ -98,8 +111,11 @@ class ActividadesViewModel(
     fun cambiarFiltro(filtro: FiltroEstado) =
         _estado.update { recalcular(it.copy(filtroEstado = filtro)) }
 
-    fun cambiarRango(rango: RangoTiempo) =
-        _estado.update { recalcular(it.copy(rango = rango)) }
+    fun cambiarVista(vista: VistaTareas) = _estado.update { it.copy(vista = vista) }
+
+    /** Lo que piden los enlaces de otras pantallas: una asignatura, un filtro o el calendario. */
+    fun mostrar(filtro: FiltroEstado, asignatura: String? = null, vista: VistaTareas = VistaTareas.LISTA) =
+        _estado.update { recalcular(it.copy(filtroEstado = filtro, asignatura = asignatura, vista = vista)) }
 
     fun cambiarAsignatura(asignatura: String?) =
         _estado.update { recalcular(it.copy(asignatura = asignatura)) }
@@ -120,7 +136,42 @@ class ActividadesViewModel(
         }
         // Se guarda la original, sin la marca: quitarla tiene que poder devolver su estado real.
         val original = _estado.value.todas.firstOrNull { it.clave == actividad.clave } ?: actividad
-        _estado.update { it.copy(detalle = original, descargas = enCurso + estados) }
+        _estado.update { it.copy(detalle = original, descargas = it.descargas + estados + enCurso) }
+        leerEntrega(original)
+    }
+
+    /**
+     * Qué se entregó y qué ha devuelto el profesor. Lo leído antes sigue a la vista mientras
+     * llega lo de ahora, y si Moodle no contesta la ficha sale sin ese apartado y ya está.
+     */
+    private fun leerEntrega(actividad: Actividad) {
+        if (actividad.tipo != TipoActividad.TAREA && actividad.tipo != TipoActividad.CUESTIONARIO) return
+        val previa = _estado.value.entregas[actividad.clave]
+        if (previa?.cargando == true) return
+        cambiarEntrega(actividad, (previa ?: EntregaUi()).copy(cargando = true))
+        viewModelScope.launch {
+            val leida = runCatching {
+                if (actividad.tipo == TipoActividad.TAREA) {
+                    EntregaUi(detalle = repositorio.detalleDeEntrega(actividad.id))
+                } else {
+                    EntregaUi(intentos = repositorio.intentosDe(actividad.id))
+                }
+            }.getOrNull()
+            leida?.detalle?.let { entrega -> prepararDescargas(entrega.ficheros + entrega.devueltos) }
+            cambiarEntrega(actividad, leida ?: (previa ?: EntregaUi()).copy(cargando = false))
+        }
+    }
+
+    private fun cambiarEntrega(actividad: Actividad, entrega: EntregaUi) =
+        _estado.update { it.copy(entregas = it.entregas + (actividad.clave to entrega)) }
+
+    /** Lo que ya está en el móvil sale con el botón de abrir y no con el de descargar. */
+    private fun prepararDescargas(adjuntos: List<Adjunto>) {
+        val estados = adjuntos.mapNotNull { adjunto ->
+            if (_estado.value.descargas[adjunto.url]?.estado == EstadoDescarga.DESCARGANDO) return@mapNotNull null
+            descargas.yaDescargado(adjunto)?.let { adjunto.url to DescargaUi(EstadoDescarga.LISTA, it) }
+        }
+        _estado.update { it.copy(descargas = it.descargas + estados) }
     }
 
     fun cerrarDetalle() = _estado.update { it.copy(detalle = null) }
@@ -163,6 +214,11 @@ class ActividadesViewModel(
         }
     }
 
+    /** Un fichero enlazado dentro de un texto: se baja y se entrega para abrirlo. */
+    fun abrirFichero(adjunto: Adjunto, alTenerlo: (File?) -> Unit) {
+        viewModelScope.launch { alTenerlo(runCatching { descargas.descargar(adjunto) }.getOrNull()) }
+    }
+
     fun intentAbrir(adjunto: Adjunto, archivo: File) = descargas.intentAbrir(archivo, adjunto.tipo)
 
     fun intentCompartir(adjunto: Adjunto, archivo: File) =
@@ -184,6 +240,7 @@ class ActividadesViewModel(
     }
 
     fun refrescar() {
+        if (_estado.value.cargando) return
         _estado.update { it.copy(cargando = true, error = null) }
         viewModelScope.launch {
             runCatching { repositorio.cargarActividades() }.fold(
@@ -218,7 +275,7 @@ class ActividadesViewModel(
                     _estado.update {
                         it.copy(
                             cargando = false,
-                            error = mensajeDeError(fallo),
+                            error = mensajeDeError(fallo, conectividad, "tus actividades"),
                             sesionCaducada = caducada,
                             // Lo que sigue en pantalla es de la carga anterior: sin marcarlo,
                             // un fallo tras una carga correcta no se avisaba por ningún lado.
@@ -240,37 +297,15 @@ class ActividadesViewModel(
             .sorted()
         val asignatura = estado.asignatura?.takeIf { it in asignaturas }
 
-        val deLaAsignatura = Clasificador.aplicarMarcas(estado.todas, estado.marcadas)
-            .filter { asignatura == null || it.curso == asignatura }
-        val visibles = deLaAsignatura
-            .filter { estado.filtroEstado.estado == null || it.estado == estado.filtroEstado.estado }
-            .filter { Clasificador.dentroDelRango(it, estado.rango, ahora) }
-
-        return estado.copy(
-            asignaturas = asignaturas,
-            asignatura = asignatura,
-            secciones = Clasificador.agrupar(visibles, ahora),
-            resumen = Clasificador.resumir(deLaAsignatura)
+        val puesta = estado.copy(asignaturas = asignaturas, asignatura = asignatura)
+        val actividades = puesta.deLaAsignatura
+        return puesta.copy(
+            apartados = ListaTareas.apartados(actividades, estado.filtroEstado, ahora),
+            cuentas = ListaTareas.contar(actividades, ahora)
         )
     }
 
     private companion object {
         const val FRESCURA_SEGUNDOS = 60L
-    }
-
-    private fun mensajeDeError(fallo: Throwable): String = when {
-        fallo is MoodleException && fallo.esTokenInvalido -> "Tu sesión ha caducado. Vuelve a iniciar sesión."
-        fallo is MoodleException -> fallo.message ?: "Error de Moodle."
-        fallo is HttpException && fallo.code() in 401..403 ->
-            "El servidor del centro ha rechazado la petición. Suele ser un bloqueo temporal por " +
-                "hacer varias consultas seguidas: espera unos segundos y vuelve a intentarlo."
-        fallo is HttpException ->
-            "El servidor del centro respondió con un error (${fallo.code()}). Inténtalo de nuevo."
-        fallo is IOException && !conectividad.hayInternet() ->
-            "Tu móvil no tiene conexión a internet."
-        fallo is IOException ->
-            "El Moodle del centro no responde. Tu conexión a internet funciona; el problema está " +
-                "en el servidor del centro."
-        else -> "No se pudieron cargar las actividades: ${fallo.message ?: fallo::class.simpleName}"
     }
 }

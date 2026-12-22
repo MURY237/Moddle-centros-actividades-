@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
-/** La pestaña tiene dos listas: lo que cambia en Moodle y las notificaciones guardadas. */
+/** La pantalla tiene dos listas: lo que cambia en Moodle y las notificaciones guardadas. */
 enum class VistaAvisos(val etiqueta: String) {
     MOVIMIENTOS("Movimientos"),
     AVISOS("Avisos")
@@ -20,6 +20,8 @@ enum class VistaAvisos(val etiqueta: String) {
 enum class FiltroMovimientos(val etiqueta: String, val categoria: CategoriaMovimiento?) {
     TODOS("Todos", null),
     NOTAS("Notas", CategoriaMovimiento.NOTAS),
+    ANUNCIOS("Anuncios", CategoriaMovimiento.ANUNCIOS),
+    MATERIAL("Material", CategoriaMovimiento.MATERIAL),
     ACTIVIDADES("Actividades", CategoriaMovimiento.ACTIVIDADES),
     PLAZOS("Plazos", CategoriaMovimiento.PLAZOS),
     ENTREGAS("Entregas", CategoriaMovimiento.ENTREGAS)
@@ -35,7 +37,7 @@ data class AvisosUiState(
     /** Lo apuntado después de esto no se había visto al abrir la lista: se marca como nuevo. */
     val nuevosDesde: Long = Long.MAX_VALUE
 ) {
-    /** Lo que cuenta el número de la barra inferior. */
+    /** Lo que cuenta el número de la campana. */
     val totalSinLeer: Int get() = sinLeer + movimientosSinLeer
 
     val movimientosVisibles: List<Movimiento>

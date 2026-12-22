@@ -307,6 +307,19 @@ class DetectorMovimientosTest {
     }
 
     @Test
+    fun `con dos que se llaman igual el movimiento lleva a la suya`() {
+        val tarea = nota("BD", "Examen UD2", "").copy(url = "https://moodle/mod/assign/view.php?id=1")
+        val examen = nota("BD", "Examen UD2", "").copy(url = "https://moodle/mod/quiz/view.php?id=2")
+
+        val movimiento = deNotas(
+            listOf(curso("BD", tarea, examen)),
+            listOf(curso("BD", tarea, examen.copy(nota = "7")))
+        ).single()
+
+        assertEquals("https://moodle/mod/quiz/view.php?id=2", movimiento.claveDestino)
+    }
+
+    @Test
     fun `la limpieza quita del registro los movimientos repetidos idénticos`() {
         val retirada = Movimiento(
             momento = 1, tipo = TipoMovimiento.NOTA_RETIRADA, curso = "BD", nombre = "Examen UD2", notaAntes = "6"
@@ -421,6 +434,19 @@ class DetectorMovimientosTest {
         assertEquals(ahora + 86_400, movimiento.fechaAntes)
         assertEquals(ahora + 3 * 86_400, movimiento.fechaDespues)
         assertEquals("Plazo ampliado: Tarea 1", TextosMovimiento.titulo(movimiento))
+    }
+
+    @Test
+    fun `una prórroga que la versión anterior no leía no es un plazo ampliado ahora`() {
+        val deLa211 = actividad(1, fecha = ahora + 86_400)
+        val conProrroga = deLa211.copy(cmid = 40, fechaLimite = ahora + 5 * 86_400, prorroga = ahora + 5 * 86_400)
+
+        assertEquals(emptyList<Movimiento>(), deActividades(listOf(deLa211), listOf(conProrroga)))
+        // Desde entonces ya se sabe cuándo la ha dado.
+        assertEquals(
+            listOf(TipoMovimiento.PLAZO_CAMBIADO),
+            tipos(deActividades(listOf(deLa211.copy(cmid = 40)), listOf(conProrroga)))
+        )
     }
 
     @Test

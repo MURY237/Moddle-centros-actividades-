@@ -20,6 +20,10 @@ data class AjusteNota(
     val vacio: Boolean get() = notaMaxima == null && aprobada == null
 }
 
+/** Lo corregido de una nota. Hasta la 2.11 se guardaba por el nombre, que puede repetirse. */
+fun Map<String, AjusteNota>.de(calificacion: Calificacion): AjusteNota? =
+    this[calificacion.identidad] ?: this[calificacion.clave]
+
 /** De dónde sale el veredicto: la pantalla lo explica para que se sepa cuánto fiarse. */
 enum class OrigenVeredicto {
     /** El alumno ha marcado el resultado. */

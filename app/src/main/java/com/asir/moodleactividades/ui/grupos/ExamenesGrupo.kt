@@ -50,8 +50,11 @@ import com.asir.moodleactividades.domain.CalendarioExamenes
 import com.asir.moodleactividades.domain.Chat
 import com.asir.moodleactividades.domain.Examen
 import com.asir.moodleactividades.domain.LimitesGrupo
+import com.asir.moodleactividades.ui.componentes.CalendarioMes
 import com.asir.moodleactividades.ui.componentes.Espacio
 import com.asir.moodleactividades.ui.componentes.EtiquetaEstado
+import com.asir.moodleactividades.ui.componentes.Marca
+import com.asir.moodleactividades.ui.componentes.MarcasDia
 import com.asir.moodleactividades.ui.componentes.Tarjeta
 import com.asir.moodleactividades.ui.componentes.TituloSeccion
 import com.asir.moodleactividades.ui.theme.Tono
@@ -73,6 +76,7 @@ internal fun PanelExamenes(
     var anadiendo by rememberSaveable { mutableStateOf(false) }
     var borrando by remember { mutableStateOf<Examen?>(null) }
     val porDia = remember(estado.examenes) { CalendarioExamenes.porDia(estado.examenes) }
+    val punto = Tono.PELIGRO.colores().contenido
 
     val dia = elegido
     val lista = if (dia != null) porDia[dia].orEmpty() else CalendarioExamenes.proximos(estado.examenes, hoy)
@@ -85,7 +89,12 @@ internal fun PanelExamenes(
             item(key = "calendario") {
                 CalendarioMes(
                     mes = mes,
-                    examenesPorDia = porDia,
+                    marcas = porDia.mapValues { (_, lista) ->
+                        MarcasDia(
+                            marcas = lista.map { Marca(punto, examen = true) },
+                            texto = if (lista.size == 1) "un examen" else "${lista.size} exámenes"
+                        )
+                    },
                     hoy = hoy,
                     seleccionado = elegido,
                     alCambiarMes = { mes = it },

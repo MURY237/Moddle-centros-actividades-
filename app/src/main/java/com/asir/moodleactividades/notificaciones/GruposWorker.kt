@@ -11,6 +11,7 @@ import androidx.work.WorkerParameters
 import com.asir.moodleactividades.AppActividades
 import com.asir.moodleactividades.data.AjustesAvisos
 import com.asir.moodleactividades.data.PreferenciasAvisos
+import com.asir.moodleactividades.data.grupos.AlmacenExamenes
 import com.asir.moodleactividades.data.grupos.RepositorioGrupos
 import com.asir.moodleactividades.data.grupos.VistosGrupos
 import com.asir.moodleactividades.domain.Chat
@@ -75,6 +76,7 @@ class GruposWorker(
 
         val ultimoExamen = vistos.ultimoExamen(grupo.id)
         val examenes = repositorio.examenes(grupo.id)
+        AlmacenExamenes(contexto).guardar(grupo, examenes)
         vistos.marcarExamen(grupo.id, NovedadesGrupo.ultimo(ultimoExamen, examenes.map { it.id }))
         NovedadesGrupo.examenes(examenes, ultimoExamen, yo).forEach { examen ->
             Recordatorios.avisarDeExamen(contexto, grupo, examen)

@@ -44,6 +44,9 @@
                 <data android:scheme="moodleactividades" />
                 <data android:scheme="moodlemobile" />
             </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/accesos_directos" />
         </activity>
 
         <provider
@@ -79,6 +82,19 @@
             android:name="androidx.work.impl.background.systemjob.SystemJobService"
             android:exported="false"
             tools:replace="android:exported" />
+
+        <!-- El widget de próximas entregas. Quien lo actualiza es el propio sistema. -->
+        <receiver
+            android:name=".widget.WidgetEntregas"
+            android:exported="false"
+            android:label="@string/widget_nombre">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_entregas" />
+        </receiver>
 
         <!-- Avisos al instante de los grupos. Solo los recibe la propia app. -->
         <service

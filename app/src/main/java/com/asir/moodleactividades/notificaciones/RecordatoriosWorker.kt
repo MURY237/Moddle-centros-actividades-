@@ -10,10 +10,12 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.asir.moodleactividades.data.ActividadesRepository
 import com.asir.moodleactividades.data.AjustesAvisos
+import com.asir.moodleactividades.data.AlmacenContenidos
 import com.asir.moodleactividades.data.CacheActividades
 import com.asir.moodleactividades.data.CacheCalificaciones
 import com.asir.moodleactividades.data.EntregasManuales
 import com.asir.moodleactividades.data.PreferenciasAvisos
+import com.asir.moodleactividades.data.RepositorioContenidos
 import com.asir.moodleactividades.data.SesionStore
 import com.asir.moodleactividades.domain.Actividad
 import com.asir.moodleactividades.domain.Clasificador
@@ -36,14 +38,17 @@ class RecordatoriosWorker(
 
         // Lo que ha cambiado (notas, actividades nuevas, plazos…) lo detecta y lo avisa el
         // propio repositorio al cargar, igual que cuando se refresca en pantalla.
+        val avisador = AvisadorMovimientos(contexto)
         val repositorio = ActividadesRepository(
             sesionStore,
             CacheActividades(contexto),
             CacheCalificaciones(contexto),
-            AvisadorMovimientos(contexto)
+            avisador
         )
-        val actuales = runCatching { repositorio.cargarActividades() }
-            .getOrElse { return Result.retry() }
+        val actuales = runCatching { repositorio.cargarActividades() }.getOrElse { fallo ->
+            SesionCaducada.avisarSiLoEs(contexto, fallo)
+            return Result.retry()
+        }
 
         if (ajustes.avisarEntregas) {
             // Lo que el alumno ha dado por entregado no se le recuerda.
@@ -53,6 +58,14 @@ class RecordatoriosWorker(
 
         // Que falle el libro de calificaciones no invalida el resto de la comprobación.
         if (ajustes.avisarNotas) runCatching { repositorio.cargarCalificaciones() }
+
+        // Los apuntes se dejan leídos aunque no se avise: así se pueden abrir sin conexión.
+        val contenidos = RepositorioContenidos(sesionStore, AlmacenContenidos(contexto), avisador)
+        if (ajustes.avisarMaterial) {
+            runCatching { contenidos.cargar() }
+        } else if (ajustes.avisarAnuncios) {
+            runCatching { contenidos.cargarAnuncios() }
+        }
 
         return Result.success()
     }

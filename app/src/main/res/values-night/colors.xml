@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="fondo_arranque">#0E1014</color>
+    <color name="widget_fondo">#15181D</color>
+    <color name="widget_texto">#E5E8ED</color>
+    <color name="widget_suave">#A0A8B5</color>
 </resources>

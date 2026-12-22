@@ -2,6 +2,7 @@ package com.asir.moodleactividades.ui.grupos
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.asir.moodleactividades.data.grupos.AlmacenExamenes
 import com.asir.moodleactividades.data.grupos.ErrorGrupos
 import com.asir.moodleactividades.data.grupos.RepositorioGrupos
 import com.asir.moodleactividades.data.grupos.VistosGrupos
@@ -65,6 +66,8 @@ class GruposViewModel(
     private val repositorio: RepositorioGrupos?,
     /** Lo leído con el chat abierto no se vuelve a avisar en segundo plano. */
     private val vistos: VistosGrupos? = null,
+    /** Donde se guardan los exámenes para enseñarlos también fuera de esta pantalla. */
+    private val almacenExamenes: AlmacenExamenes? = null,
     /** Con la identidad lista, el móvil se apunta para recibir avisos al instante. */
     private val alTenerIdentidad: suspend () -> Unit = {}
 ) : ViewModel() {
@@ -83,6 +86,7 @@ class GruposViewModel(
             try {
                 val yo = repo.yo()
                 val grupos = repo.misGrupos()
+                almacenExamenes?.conservarSolo(grupos.map { it.id })
                 _estado.update {
                     it.copy(
                         yo = yo,
@@ -177,6 +181,7 @@ class GruposViewModel(
             val examenes = repo.examenes(grupo.id)
             if (_estado.value.abierto?.id != grupo.id) return
             _estado.update { it.copy(examenes = examenes, examenesCargados = true) }
+            almacenExamenes?.guardar(grupo, examenes)
             examenes.maxOfOrNull { it.id }?.let { vistos?.marcarExamen(grupo.id, it) }
         } catch (e: CancellationException) {
             throw e
@@ -245,6 +250,7 @@ class GruposViewModel(
         val grupo = _estado.value.abierto ?: return@operar
         val nuevo = repo.anadirExamen(grupo.id, asignatura, fecha, hora, notas)
         _estado.update { it.copy(examenes = it.examenes + nuevo) }
+        almacenExamenes?.guardar(grupo, _estado.value.examenes)
         avisarAlGrupo(repo, "examen", nuevo.id)
     }
 
@@ -267,6 +273,7 @@ class GruposViewModel(
     fun borrarExamen(examen: Examen) = operar { repo ->
         repo.borrarExamen(examen.id)
         _estado.update { it.copy(examenes = it.examenes.filterNot { e -> e.id == examen.id }) }
+        _estado.value.abierto?.let { almacenExamenes?.guardar(it, _estado.value.examenes) }
     }
 
     fun cambiarApodo(apodo: String, alTerminar: () -> Unit) = operar(alTerminar) { repo ->
@@ -309,6 +316,7 @@ class GruposViewModel(
                 aviso = "Has salido de «${grupo.nombre}»."
             )
         }
+        almacenExamenes?.conservarSolo(_estado.value.grupos.map { it.id })
     }
 
     fun eliminar() = operar { repo ->
@@ -321,6 +329,7 @@ class GruposViewModel(
                 aviso = "Grupo «${grupo.nombre}» eliminado."
             )
         }
+        almacenExamenes?.conservarSolo(_estado.value.grupos.map { it.id })
     }
 
     fun avisar(texto: String) = _estado.update { it.copy(aviso = texto) }
