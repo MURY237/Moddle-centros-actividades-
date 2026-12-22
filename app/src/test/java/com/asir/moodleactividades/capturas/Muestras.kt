@@ -194,6 +194,8 @@ object Muestras {
         asignaturas = cursos.map { it.curso }
     )
 
+    val notasDeRedes = notas.copy(asignatura = redes, cursos = cursos.take(1))
+
     val avisos = AvisosUiState(
         vista = VistaAvisos.AVISOS,
         movimientosSinLeer = 3,

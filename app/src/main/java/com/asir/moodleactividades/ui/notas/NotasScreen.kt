@@ -1,6 +1,7 @@
 package com.asir.moodleactividades.ui.notas
 
 import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -12,39 +13,37 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Grade
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -52,22 +51,28 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.asir.moodleactividades.domain.Aprobado
 import com.asir.moodleactividades.domain.Calificacion
+import com.asir.moodleactividades.domain.EstadisticasNotas
 import com.asir.moodleactividades.domain.FiltroNotas
 import com.asir.moodleactividades.domain.NotasDeCurso
 import com.asir.moodleactividades.domain.OrigenVeredicto
 import com.asir.moodleactividades.domain.Veredicto
-import com.asir.moodleactividades.ui.componentes.Aviso
-import com.asir.moodleactividades.ui.componentes.BarraProgreso
+import com.asir.moodleactividades.ui.componentes.AvisoSinActualizar
+import com.asir.moodleactividades.ui.componentes.BotonActualizar
 import com.asir.moodleactividades.ui.componentes.CabeceraPantalla
+import com.asir.moodleactividades.ui.componentes.Cargando
+import com.asir.moodleactividades.ui.componentes.ChipAsignatura
+import com.asir.moodleactividades.ui.componentes.ChipFiltro
+import com.asir.moodleactividades.ui.componentes.DivisorFila
 import com.asir.moodleactividades.ui.componentes.EntreFiltros
 import com.asir.moodleactividades.ui.componentes.Espacio
 import com.asir.moodleactividades.ui.componentes.EstadoVacio
-import com.asir.moodleactividades.ui.componentes.EtiquetaEstado
 import com.asir.moodleactividades.ui.componentes.FranjaResumen
 import com.asir.moodleactividades.ui.componentes.Metrica
-import com.asir.moodleactividades.ui.componentes.SelectorAsignatura
+import com.asir.moodleactividades.ui.componentes.SiglasAsignatura
 import com.asir.moodleactividades.ui.componentes.Tarjeta
+import com.asir.moodleactividades.ui.componentes.TituloSeccion
 import com.asir.moodleactividades.ui.esEnlaceWeb
+import com.asir.moodleactividades.ui.fechaCorta
 import com.asir.moodleactividades.ui.formatearFecha
 import com.asir.moodleactividades.ui.theme.Tono
 import com.asir.moodleactividades.ui.theme.colores
@@ -77,6 +82,8 @@ data class AccionesNotas(
     val refrescar: () -> Unit = {},
     val cambiarFiltro: (FiltroNotas) -> Unit = {},
     val cambiarAsignatura: (String?) -> Unit = {},
+    /** Volver del detalle de una asignatura a donde se abrió: esta pantalla u otra. */
+    val cerrarAsignatura: () -> Unit = {},
     val abrirDetalle: (Calificacion) -> Unit = {},
     val diagnosticar: () -> Unit = {}
 )
@@ -85,6 +92,8 @@ data class AccionesNotas(
 fun NotasScreen(
     viewModel: NotasViewModel,
     modifier: Modifier = Modifier,
+    /** Si la asignatura se ha abierto desde otra pantalla, cómo volver a ella. */
+    alVolver: (() -> Unit)? = null,
     lista: LazyListState = rememberLazyListState()
 ) {
     val estado by viewModel.estado.collectAsStateWithLifecycle()
@@ -95,6 +104,10 @@ fun NotasScreen(
             refrescar = viewModel::refrescar,
             cambiarFiltro = viewModel::cambiarFiltro,
             cambiarAsignatura = viewModel::cambiarAsignatura,
+            cerrarAsignatura = {
+                viewModel.cambiarAsignatura(null)
+                alVolver?.invoke()
+            },
             abrirDetalle = viewModel::abrirDetalle,
             diagnosticar = viewModel::diagnosticarExamenes
         ),
@@ -160,107 +173,59 @@ fun NotasContenido(
     modifier: Modifier = Modifier,
     lista: LazyListState = rememberLazyListState()
 ) {
+    val curso = estado.asignatura?.let { nombre -> estado.todos.firstOrNull { it.curso == nombre } }
+    // La asignatura abierta empieza arriba, y al cerrarla la lista sigue por donde iba.
+    val listaDelCurso = rememberSaveable(curso?.curso, saver = LazyListState.Saver) { LazyListState() }
+
     Column(modifier = modifier.fillMaxSize()) {
-        CabeceraPantalla(
-            titulo = "Notas",
-            subtitulo = if (estado.totalEvaluables == 0) {
-                "Calificaciones de tus asignaturas"
-            } else {
-                "${estado.totalCalificadas} de ${estado.totalEvaluables} calificadas"
+        if (curso != null) {
+            BackHandler(onBack = acciones.cerrarAsignatura)
+            CabeceraPantalla(titulo = curso.curso, alVolver = acciones.cerrarAsignatura, tituloLargo = true) {
+                BotonActualizar(estado.cargando, acciones.refrescar)
             }
-        ) {
-            if (estado.cargando) {
-                Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+        } else {
+            CabeceraPantalla(
+                titulo = "Notas",
+                subtitulo = if (estado.totalEvaluables == 0) {
+                    "Calificaciones de tus asignaturas"
+                } else {
+                    "${estado.totalCalificadas} de ${estado.totalEvaluables} calificadas"
                 }
-            } else {
-                IconButton(onClick = acciones.refrescar) {
-                    Icon(Icons.Default.Refresh, contentDescription = "Actualizar")
-                }
-            }
+            ) { BotonActualizar(estado.cargando, acciones.refrescar) }
         }
+
+        if (estado.todos.isNotEmpty()) Filtros(estado, acciones)
 
         // Tirar de la lista hacia abajo recarga, como en cualquier app.
         PullToRefreshBox(
-            isRefreshing = estado.cargando,
+            isRefreshing = estado.cargando && estado.todos.isNotEmpty(),
             onRefresh = acciones.refrescar,
             modifier = Modifier.fillMaxSize()
         ) {
+            if (estado.cargando && estado.todos.isEmpty()) {
+                Cargando()
+                return@PullToRefreshBox
+            }
             LazyColumn(
-                state = lista,
+                state = if (curso != null) listaDelCurso else lista,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = Espacio.xl),
-                verticalArrangement = Arrangement.spacedBy(Espacio.m)
+                contentPadding = PaddingValues(start = Espacio.lateral, end = Espacio.lateral, top = Espacio.s, bottom = Espacio.xl),
+                verticalArrangement = Arrangement.spacedBy(Espacio.s)
             ) {
                 if (estado.mostrandoDatosAntiguos) {
-                    item(key = "sin-conexion") {
-                        Aviso(
-                            titulo = "Sin actualizar",
-                            texto = estado.error.orEmpty(),
-                            tono = Tono.AVISO,
-                            accion = "Reintentar",
-                            alPulsarAccion = acciones.refrescar,
-                            modifier = Modifier.padding(horizontal = Espacio.lateral)
-                        )
-                    }
+                    item(key = "sin-conexion") { AvisoSinActualizar(estado.error.orEmpty(), acciones.refrescar) }
                 }
-
-                if (estado.todos.isNotEmpty()) {
-                    item(key = "resumen") { Resumen(estado) }
-                    item(key = "filtros") { Filtros(estado, acciones) }
-                }
-
                 when {
-                    estado.cargando && estado.cursos.isEmpty() -> item(key = "cargando") {
-                        Box(Modifier.fillMaxWidth().padding(Espacio.xxl), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(strokeWidth = 3.dp, modifier = Modifier.size(32.dp))
-                        }
-                    }
-
-                    estado.error != null && estado.cursos.isEmpty() -> item(key = "error") {
-                        EstadoVacio(
-                            icono = Icons.Default.CloudOff,
-                            titulo = "No se pudieron cargar las notas",
-                            detalle = estado.error.orEmpty()
-                        ) {
-                            Button(onClick = acciones.refrescar, enabled = !estado.cargando) { Text("Reintentar") }
-                        }
-                    }
-
-                    estado.cursos.isEmpty() -> item(key = "vacio") {
-                        EstadoVacio(
-                            icono = Icons.Default.Grade,
-                            titulo = if (estado.todos.isEmpty()) "Todavía sin notas" else "Sin resultados",
-                            detalle = if (estado.todos.isEmpty()) {
-                                "Cuando tus asignaturas tengan actividades evaluables aparecerán aquí."
-                            } else {
-                                "Ninguna calificación encaja con estos filtros."
-                            }
-                        )
-                    }
-
-                    // Dos matrículas pueden resolverse al mismo nombre de curso: la posición entra
-                    // en la clave para que no se repita.
-                    else -> itemsIndexed(
-                        estado.cursos,
-                        key = { indice, curso -> "curso-$indice-${curso.curso}" }
-                    ) { _, curso ->
-                        TarjetaCurso(
-                            curso = curso,
-                            veredicto = estado::veredicto,
-                            alAbrir = acciones.abrirDetalle,
-                            modifier = Modifier.padding(horizontal = Espacio.lateral)
-                        )
-                    }
+                    estado.todos.isEmpty() -> item(key = "vacio") { SinNotas(estado, acciones) }
+                    curso != null -> unaAsignatura(curso, estado, acciones)
+                    estado.filtro == FiltroNotas.TODAS -> resumenDeTodas(estado, acciones)
+                    else -> porAsignatura(estado, acciones)
                 }
-
                 item(key = "diagnostico") {
                     TextButton(
                         onClick = acciones.diagnosticar,
                         enabled = !estado.diagnosticando,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = Espacio.lateral)
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             if (estado.diagnosticando) "Comprobando…" else "¿Falta alguna nota oculta o examen? Comprobar",
@@ -274,114 +239,207 @@ fun NotasContenido(
 }
 
 @Composable
+private fun SinNotas(estado: NotasUiState, acciones: AccionesNotas) {
+    if (estado.error != null) {
+        EstadoVacio(Icons.Default.CloudOff, "No se pudieron cargar las notas", estado.error) {
+            Button(onClick = acciones.refrescar, enabled = !estado.cargando) { Text("Reintentar") }
+        }
+    } else {
+        EstadoVacio(
+            Icons.Default.Grade, "Todavía sin notas",
+            "Cuando tus asignaturas tengan actividades evaluables aparecerán aquí."
+        )
+    }
+}
+
+/** De un vistazo: cómo se va, lo último que ha llegado y cada asignatura en una línea. */
+private fun LazyListScope.resumenDeTodas(estado: NotasUiState, acciones: AccionesNotas) {
+    item(key = "resumen") { Resumen(estado) }
+
+    val ultimas = EstadisticasNotas.ultimas(estado.todos, ULTIMAS)
+    if (ultimas.isNotEmpty()) {
+        item(key = "ultimas") {
+            TituloSeccion("Últimas notas")
+            Tarjeta(relleno = PaddingValues(0.dp)) {
+                ultimas.forEachIndexed { indice, calificacion ->
+                    if (indice > 0) DivisorFila()
+                    FilaUltima(calificacion, estado.veredicto(calificacion)) { acciones.abrirDetalle(calificacion) }
+                }
+            }
+        }
+    }
+
+    item(key = "titulo-asignaturas") { TituloSeccion("Por asignatura", extra = estado.todos.size.toString()) }
+    // Dos matrículas pueden resolverse al mismo nombre de curso: la posición entra en la clave
+    // para que no se repita.
+    itemsIndexed(estado.todos, key = { indice, curso -> "curso-$indice-${curso.curso}" }) { _, curso ->
+        TarjetaAsignatura(curso, estado) { acciones.cambiarAsignatura(curso.curso) }
+    }
+}
+
+private fun LazyListScope.unaAsignatura(curso: NotasDeCurso, estado: NotasUiState, acciones: AccionesNotas) {
+    if (estado.filtro == FiltroNotas.TODAS) {
+        item(key = "numeros") {
+            NumerosDeAsignatura(
+                curso = curso,
+                datos = remember(curso, estado.ajustes) { EstadisticasNotas.de(curso, estado.ajustes) },
+                veredictoTotal = curso.total?.let(estado::veredicto)
+            )
+        }
+    }
+    val visibles = estado.cursos.firstOrNull { it.curso == curso.curso }?.calificaciones.orEmpty()
+    item(key = "notas") {
+        if (estado.filtro == FiltroNotas.TODAS) TituloSeccion("Notas", extra = visibles.size.toString())
+        if (visibles.isEmpty()) {
+            EstadoVacio(
+                Icons.Default.Grade, "Nada que enseñar",
+                if (curso.calificaciones.isEmpty()) "Todavía sin actividades evaluables." else "Ninguna nota encaja con este filtro."
+            )
+        } else {
+            Calificaciones(visibles, estado, acciones)
+        }
+    }
+}
+
+/** Con un filtro puesto se busca algo suelto: salen todas a la vista, con su asignatura. */
+private fun LazyListScope.porAsignatura(estado: NotasUiState, acciones: AccionesNotas) {
+    if (estado.cursos.isEmpty()) {
+        item(key = "sin-resultados") {
+            EstadoVacio(Icons.Default.Grade, "Sin resultados", "Ninguna calificación encaja con este filtro.")
+        }
+    }
+    itemsIndexed(estado.cursos, key = { indice, curso -> "filtrado-$indice-${curso.curso}" }) { _, curso ->
+        TituloSeccion(curso.curso, extra = curso.calificaciones.size.toString())
+        Calificaciones(curso.calificaciones, estado, acciones)
+    }
+}
+
+@Composable
+private fun Calificaciones(calificaciones: List<Calificacion>, estado: NotasUiState, acciones: AccionesNotas) {
+    Tarjeta(relleno = PaddingValues(0.dp)) {
+        calificaciones.forEachIndexed { indice, calificacion ->
+            if (indice > 0) DivisorFila()
+            FilaCalificacion(calificacion, estado.veredicto(calificacion)) { acciones.abrirDetalle(calificacion) }
+        }
+    }
+}
+
+@Composable
 private fun Resumen(estado: NotasUiState) {
-    // Se cuentan las de las asignaturas elegidas, sin el filtro de estado: el resumen es de
-    // la asignatura, no de lo que quepa en pantalla.
-    val calificaciones = estado.todos
-        .filter { estado.asignatura == null || it.curso == estado.asignatura }
-        .flatMap { it.calificaciones }
-        .filter { it.calificada }
+    val calificaciones = estado.todos.flatMap { it.calificaciones }.filter { it.calificada }
     // Una nota oculta aún no cuenta como aprobada ni suspensa: Moodle no la ha publicado.
     val (ocultas, visibles) = calificaciones.partition { it.oculta }
     val veredictos = visibles.map { estado.veredicto(it).aprobada }
-    val aprobadas = veredictos.count { it == true }
-    val suspensas = veredictos.count { it == false }
 
     FranjaResumen(
         listOfNotNull(
             Metrica(calificaciones.size.toString(), "Con nota", Tono.INFO),
-            Metrica(aprobadas.toString(), "Aprobadas", Tono.EXITO),
-            Metrica(suspensas.toString(), "Suspensas", Tono.PELIGRO),
+            Metrica(veredictos.count { it == true }.toString(), "Aprobadas", Tono.EXITO),
+            Metrica(veredictos.count { it == false }.toString(), "Suspensas", Tono.PELIGRO),
             Metrica(ocultas.size.toString(), "Ocultas", Tono.OCULTA).takeIf { ocultas.isNotEmpty() }
-        ),
-        modifier = Modifier.padding(horizontal = Espacio.lateral)
+        )
     )
 }
 
 @Composable
 private fun Filtros(estado: NotasUiState, acciones: AccionesNotas) {
-    Column(verticalArrangement = Arrangement.spacedBy(Espacio.xs)) {
-        SelectorAsignatura(
-            asignaturas = estado.asignaturas,
-            seleccionada = estado.asignatura,
-            alElegir = acciones.cambiarAsignatura,
-            modifier = Modifier.padding(horizontal = Espacio.lateral, vertical = Espacio.xs)
-        )
-        Row(
-            modifier = Modifier
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = Espacio.lateral),
-            horizontalArrangement = EntreFiltros
-        ) {
-            FiltroNotas.entries.forEach { filtro ->
-                FilterChip(
-                    selected = estado.filtro == filtro,
-                    onClick = { acciones.cambiarFiltro(filtro) },
-                    label = { Text(filtro.etiqueta) }
+    Row(
+        modifier = Modifier
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = Espacio.lateral),
+        horizontalArrangement = EntreFiltros
+    ) {
+        ChipAsignatura(estado.asignaturas, estado.asignatura, acciones.cambiarAsignatura)
+        FiltroNotas.entries.forEach { filtro ->
+            val cuantas = when (filtro) {
+                FiltroNotas.TODAS -> 0
+                FiltroNotas.CALIFICADAS -> estado.totalCalificadas
+                FiltroNotas.SIN_CALIFICAR -> estado.totalEvaluables - estado.totalCalificadas
+            }
+            ChipFiltro(
+                texto = when {
+                    // Sin asignatura elegida lo que sale no es una lista, es el resumen.
+                    filtro == FiltroNotas.TODAS -> if (estado.asignatura == null) "Resumen" else filtro.etiqueta
+                    cuantas > 0 -> "${filtro.etiqueta} · $cuantas"
+                    else -> filtro.etiqueta
+                },
+                elegido = estado.filtro == filtro,
+                alPulsar = { acciones.cambiarFiltro(filtro) }
+            )
+        }
+    }
+}
+
+/** Una asignatura en una línea: su media, cuántas notas lleva y el total de Moodle. */
+@Composable
+private fun TarjetaAsignatura(curso: NotasDeCurso, estado: NotasUiState, alPulsar: () -> Unit) {
+    val media = remember(curso, estado.ajustes) { EstadisticasNotas.de(curso, estado.ajustes).media }
+    Tarjeta(alPulsar = alPulsar, relleno = PaddingValues(Espacio.m)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SiglasAsignatura(curso.curso, tamano = 44.dp)
+            Column(modifier = Modifier.weight(1f).padding(horizontal = Espacio.m)) {
+                Text(curso.curso, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    text = if (curso.calificaciones.isEmpty()) {
+                        "Todavía sin actividades evaluables"
+                    } else {
+                        listOfNotNull(
+                            media?.let { "Media " + cifraCorta(it) },
+                            "${curso.calificadas} de ${curso.calificaciones.size} con nota"
+                        ).joinToString(" · ")
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            val total = curso.total?.takeIf { it.calificada }
+            if (total != null) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    CasillaNota(total, estado.veredicto(total))
+                    Text(
+                        text = "Total",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
+            } else {
+                Icon(
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
     }
 }
 
-/** Una asignatura: su cabecera con el total y, debajo, cada actividad evaluable en una fila. */
 @Composable
-private fun TarjetaCurso(
-    curso: NotasDeCurso,
-    veredicto: (Calificacion) -> Veredicto,
-    alAbrir: (Calificacion) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Tarjeta(modifier = modifier, relleno = PaddingValues(0.dp)) {
-        Column(
-            modifier = Modifier.padding(Espacio.l),
-            verticalArrangement = Arrangement.spacedBy(Espacio.s)
-        ) {
-            Row(verticalAlignment = Alignment.Top) {
-                Text(
-                    text = curso.curso,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                curso.total?.takeIf { it.calificada }?.let { total ->
-                    EtiquetaEstado(
-                        texto = "Total " + total.nota,
-                        tono = tonoDe(total, veredicto(total)),
-                        conPunto = false,
-                        modifier = Modifier.padding(start = Espacio.s)
-                    )
-                }
-            }
-            if (curso.calificaciones.isEmpty()) {
-                Text(
-                    text = "Todavía sin actividades evaluables",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    BarraProgreso(
-                        progreso = curso.calificadas.toFloat() / curso.calificaciones.size,
-                        tono = Tono.INFO,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(
-                        text = "${curso.calificadas} de ${curso.calificaciones.size} con nota",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = Espacio.m)
-                    )
-                }
-            }
+private fun FilaUltima(calificacion: Calificacion, veredicto: Veredicto, alPulsar: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = alPulsar)
+            .padding(horizontal = Espacio.m, vertical = Espacio.m),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        SiglasAsignatura(calificacion.curso, tamano = 40.dp)
+        Column(modifier = Modifier.weight(1f).padding(horizontal = Espacio.m)) {
+            Text(calificacion.nombre, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                text = listOfNotNull(
+                    calificacion.fecha?.let(::formatearFecha),
+                    "oculta en Moodle".takeIf { calificacion.oculta }
+                ).joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
-        curso.calificaciones.forEach { calificacion ->
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            FilaCalificacion(calificacion, veredicto(calificacion)) { alAbrir(calificacion) }
-        }
+        CasillaNota(calificacion, veredicto)
     }
 }
+
+private const val ULTIMAS = 5
 
 /** Tocarla abre su ficha: ahí se ve sobre cuánto es y se puede corregir el resultado. */
 @Composable
@@ -449,7 +507,7 @@ private fun detalleDe(calificacion: Calificacion, veredicto: Veredicto): String 
     }
     if (veredicto.origen == OrigenVeredicto.MANUAL) append(" · marcada a mano")
     if (calificacion.porcentaje.isNotBlank()) append(" · ").append(calificacion.porcentaje)
-    calificacion.fecha?.let { append(" · ").append(formatearFecha(it)) }
+    calificacion.fecha?.let { append(" · ").append(fechaCorta(it)) }
 }
 
 /** Oculta en morado; cuando Moodle la publica, el color de aprobada o suspensa. */

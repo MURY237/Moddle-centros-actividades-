@@ -69,6 +69,9 @@ data class Recorrido(val pila: List<Seccion> = listOf(Seccion.INICIO)) {
     /** La pestaña que se ve activa en la barra. */
     val pestana: Seccion get() = pila.last { it.esPestana }
 
+    /** Desde dónde se ha llegado; null si se ha entrado por la barra. */
+    val anterior: Seccion? get() = pila.getOrNull(pila.size - 2)
+
     val puedeVolver: Boolean get() = pila.size > 1 || actual != Seccion.INICIO
 
     /** Desde la barra: se empieza de nuevo en esa pestaña. */

@@ -371,7 +371,12 @@ fun PantallaPrincipal(
                         modifier = modificador
                     )
 
-                    Seccion.NOTAS -> NotasScreen(viewModel = notas, lista = listaNotas, modifier = modificador)
+                    Seccion.NOTAS -> NotasScreen(
+                        viewModel = notas,
+                        alVolver = volver.takeIf { recorrido.anterior == Seccion.ASIGNATURAS },
+                        lista = listaNotas,
+                        modifier = modificador
+                    )
 
                     Seccion.MAS -> MasContenido(
                         estado = MasUiState(

@@ -6,20 +6,18 @@ import com.asir.moodleactividades.BuildConfig
 import com.asir.moodleactividades.data.ActividadesRepository
 import com.asir.moodleactividades.data.AjustesNotas
 import com.asir.moodleactividades.data.Conectividad
-import com.asir.moodleactividades.data.net.MoodleException
 import com.asir.moodleactividades.domain.AjusteNota
 import com.asir.moodleactividades.domain.Aprobado
 import com.asir.moodleactividades.domain.Calificacion
 import com.asir.moodleactividades.domain.FiltroNotas
 import com.asir.moodleactividades.domain.NotasDeCurso
 import com.asir.moodleactividades.domain.Veredicto
+import com.asir.moodleactividades.ui.mensajeDeError
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import retrofit2.HttpException
-import java.io.IOException
 
 data class NotasUiState(
     val cargando: Boolean = false,
@@ -89,7 +87,7 @@ class NotasViewModel(
         viewModelScope.launch {
             val texto = runCatching {
                 repositorio.diagnosticarCuestionarios(BuildConfig.VERSION_NAME).comoTexto()
-            }.getOrElse { "No se pudo comprobar: " + mensajeDeError(it) }
+            }.getOrElse { "No se pudo comprobar: " + mensajeDeError(it, conectividad, "tus notas") }
             _estado.update { it.copy(diagnosticando = false, diagnostico = texto) }
         }
     }
@@ -190,7 +188,7 @@ class NotasViewModel(
                     clavePendiente = null
                 },
                 onFailure = { fallo ->
-                    _estado.update { it.copy(cargando = false, error = mensajeDeError(fallo)) }
+                    _estado.update { it.copy(cargando = false, error = mensajeDeError(fallo, conectividad, "tus notas")) }
                 }
             )
         }
@@ -198,18 +196,5 @@ class NotasViewModel(
 
     private companion object {
         const val FRESCURA_SEGUNDOS = 60L
-    }
-
-    private fun mensajeDeError(fallo: Throwable): String = when {
-        fallo is MoodleException && fallo.esTokenInvalido -> "Tu sesión ha caducado. Vuelve a iniciar sesión."
-        fallo is MoodleException -> fallo.message ?: "Error de Moodle."
-        fallo is HttpException && fallo.code() in 401..403 ->
-            "El servidor del centro ha rechazado la petición. Espera unos segundos y reinténtalo."
-        fallo is HttpException -> "El servidor del centro respondió con un error (${fallo.code()})."
-        fallo is IOException && !conectividad.hayInternet() -> "Tu móvil no tiene conexión a internet."
-        fallo is IOException ->
-            "El Moodle del centro no responde. Tu conexión a internet funciona; el problema está " +
-                "en el servidor del centro."
-        else -> "No se pudieron cargar las notas: ${fallo.message ?: fallo::class.simpleName}"
     }
 }

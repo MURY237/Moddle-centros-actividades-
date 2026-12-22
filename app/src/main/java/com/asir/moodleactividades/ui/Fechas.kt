@@ -11,6 +11,7 @@ private val ESPANOL = Locale.forLanguageTag("es-ES")
 private val FORMATO_FECHA = DateTimeFormatter.ofPattern("EEE d MMM, HH:mm", ESPANOL)
 private val FORMATO_HORA = DateTimeFormatter.ofPattern("HH:mm", ESPANOL)
 private val FORMATO_DIA_SEMANA = DateTimeFormatter.ofPattern("EEEE", ESPANOL)
+private val FORMATO_CORTO = DateTimeFormatter.ofPattern("d MMM", ESPANOL)
 private val FORMATO_HOY = DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM", ESPANOL)
 
 fun formatearFecha(epochSegundos: Long?, zona: ZoneId = ZoneId.systemDefault()): String {
@@ -78,3 +79,7 @@ fun horaDe(epochSegundos: Long?, zona: ZoneId = ZoneId.systemDefault()): String 
 
 /** «Martes, 22 de diciembre». */
 fun fechaDeHoy(hoy: LocalDate): String = hoy.format(FORMATO_HOY).replaceFirstChar { it.uppercase(ESPANOL) }
+
+/** «18 dic», para cuando apenas hay sitio. */
+fun fechaCorta(epochSegundos: Long, zona: ZoneId = ZoneId.systemDefault()): String =
+    Instant.ofEpochSecond(epochSegundos).atZone(zona).format(FORMATO_CORTO).trimEnd('.')

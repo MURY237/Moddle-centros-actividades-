@@ -45,6 +45,7 @@ import com.asir.moodleactividades.domain.Veredicto
 import com.asir.moodleactividades.ui.componentes.Espacio
 import com.asir.moodleactividades.ui.componentes.EtiquetaEstado
 import com.asir.moodleactividades.ui.componentes.TituloSeccion
+import com.asir.moodleactividades.ui.formatearFecha
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -111,9 +112,13 @@ fun DetalleNotaContenido(
                     text = veredicto.notaMaxima?.let { "sobre " + Aprobado.cifra(it) } ?: "Nota máxima desconocida",
                     style = MaterialTheme.typography.titleSmall
                 )
-                if (calificacion.porcentaje.isNotBlank()) {
+                val datos = listOfNotNull(
+                    calificacion.porcentaje.takeIf { it.isNotBlank() },
+                    calificacion.fecha?.let(::formatearFecha)
+                )
+                if (datos.isNotEmpty()) {
                     Text(
-                        text = calificacion.porcentaje,
+                        text = datos.joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

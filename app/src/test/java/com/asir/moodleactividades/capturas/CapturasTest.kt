@@ -23,6 +23,7 @@ import com.asir.moodleactividades.data.AjustesAvisos
 import com.asir.moodleactividades.data.net.Actualizacion
 import com.asir.moodleactividades.domain.Aprobado
 import com.asir.moodleactividades.domain.EstadoActividad
+import com.asir.moodleactividades.domain.FiltroNotas
 import com.asir.moodleactividades.domain.SondeoAsistencia
 import com.asir.moodleactividades.ui.acercade.AcercaDeScreen
 import com.asir.moodleactividades.ui.actividades.AccionesTareas
@@ -228,10 +229,22 @@ class CapturasTest {
         }
     }
 
-    @Test fun notas() = capturar("20-notas") { NotasContenido(Muestras.notas, AccionesNotas()) }
+    @Test fun notas() = capturar("20-notas", alto = 1250) { NotasContenido(Muestras.notas, AccionesNotas()) }
 
-    @Test fun notasOscuro() = capturar("20-notas-oscuro", oscuro = true) {
+    @Test fun notasOscuro() = capturar("20-notas-oscuro", oscuro = true, alto = 1250) {
         NotasContenido(Muestras.notas, AccionesNotas())
+    }
+
+    @Test fun notasAsignatura() = capturar("23-notas-asignatura", alto = 1700) {
+        NotasContenido(Muestras.notasDeRedes, AccionesNotas())
+    }
+
+    @Test fun notasAsignaturaOscuro() = capturar("23-notas-asignatura-oscuro", oscuro = true, alto = 1700) {
+        NotasContenido(Muestras.notasDeRedes, AccionesNotas())
+    }
+
+    @Test fun notasPorFiltro() = capturar("24-notas-con-nota", alto = 1250) {
+        NotasContenido(Muestras.notas.copy(filtro = FiltroNotas.CALIFICADAS), AccionesNotas())
     }
 
     @Test fun notaDetalle() = capturar("21-nota-detalle") {
