@@ -183,7 +183,7 @@ class ActividadesRepository(
 
         // Que falle la matrícula no debe tumbar la carga entera de actividades.
         val matricula = runCatching { misCursos(cliente, sesion) }.getOrDefault(emptyList())
-        val nombresDeCurso = matricula.associate { it.id to it.fullname.ifBlank { it.shortname } }
+        val nombresDeCurso = matricula.associate { it.id to it.nombreLegible }
 
         // El libro de calificaciones de cada asignatura, leído una vez para tareas y
         // cuestionarios: dice qué notas enseña Moodle al alumno y cuáles tiene ocultas.
@@ -255,7 +255,7 @@ class ActividadesRepository(
 
             Actividad(
                 id = cuestionario.id,
-                nombre = cuestionario.name,
+                nombre = limpiarHtml(cuestionario.name),
                 curso = nombresDeCurso[cuestionario.course] ?: previa?.curso.orEmpty(),
                 tipo = TipoActividad.CUESTIONARIO,
                 fechaLimite = limite,
@@ -369,8 +369,8 @@ class ActividadesRepository(
 
             Actividad(
                 id = tarea.id,
-                nombre = tarea.name,
-                curso = curso.fullname.ifBlank { curso.shortname },
+                nombre = limpiarHtml(tarea.name),
+                curso = curso.nombreLegible,
                 tipo = TipoActividad.TAREA,
                 fechaLimite = limite,
                 // Sin respuesta del centro no se puede afirmar que falte la entrega: una
@@ -456,7 +456,7 @@ class ActividadesRepository(
         val libros = leerLibros(cliente, cursos.map { it.id })
         val resultados = cursos.map { curso ->
             libros.getValue(curso.id).mapCatching { dto ->
-                notasDelCurso(dto, cliente.urlSitio, curso.fullname.ifBlank { curso.shortname })
+                notasDelCurso(dto, cliente.urlSitio, curso.nombreLegible)
             }
         }
 
@@ -471,7 +471,7 @@ class ActividadesRepository(
             // será nueva de verdad.
             val leidasVacias = leidos.filter { it.curso !in conNotas }.associateBy { it.curso }
             val vacias = cursos
-                .map { it.fullname.ifBlank { it.shortname } }
+                .map { it.nombreLegible }
                 .filter { it.isNotBlank() && it !in conNotas }
                 .map { leidasVacias[it] ?: NotasDeCurso(curso = it, total = null, calificaciones = emptyList()) }
 
@@ -522,7 +522,7 @@ class ActividadesRepository(
             if (disponibles.isEmpty()) null else DiagnosticoCuestionarios.FUNCIONES.associateWith { it in disponibles }
         }.getOrNull()
         val nombresDeCurso = runCatching { misCursos(cliente, sesion) }.getOrDefault(emptyList())
-            .associate { it.id to it.fullname.ifBlank { it.shortname } }
+            .associate { it.id to it.nombreLegible }
         // Sin libro no se puede saber qué nota está oculta: conviene ver si el centro lo abre.
         val libros = librosDeCalificaciones(cliente, nombresDeCurso.keys.toList())
         val ocultas = guardada?.actividades.orEmpty()
@@ -588,7 +588,7 @@ class ActividadesRepository(
         val nota = mejor?.getOrNull()?.takeIf { it.hasgrade }?.grade?.let { formatearNota(it.toString()) }
 
         return DiagnosticoCuestionarios.Fila(
-            nombre = cuestionario.name,
+            nombre = limpiarHtml(cuestionario.name),
             curso = nombresDeCurso[cuestionario.course] ?: "curso ${cuestionario.course}",
             cierre = cuestionario.timeclose.takeIf { it > 0 },
             intentos = intentos.getOrNull(),
@@ -631,13 +631,7 @@ class ActividadesRepository(
      * Las sesiones abiertas antes de que se guardara el identificador lo tienen a cero, y sin
      * él Moodle devuelve una lista de cursos vacía en lugar de un error.
      */
-    private suspend fun idUsuario(cliente: MoodleClient, sesion: Sesion): Long {
-        if (sesion.idUsuario > 0) return sesion.idUsuario
-
-        val info: SiteInfoDto = cliente.decodificar(cliente.invocar("core_webservice_get_site_info"))
-        if (info.userid > 0) sesionStore.guardar(sesion.copy(idUsuario = info.userid))
-        return info.userid
-    }
+    private suspend fun idUsuario(cliente: MoodleClient, sesion: Sesion): Long = idDelAlumno(cliente, sesion, sesionStore)
 
     private fun notasDelCurso(dto: NotasCursoDto, urlSitio: String, nombreCurso: String): NotasDeCurso {
         val items = dto.usergrades.flatMap { it.gradeitems }
@@ -662,7 +656,7 @@ class ActividadesRepository(
 
     private fun ItemNotaDto.aCalificacion(nombreCurso: String, urlSitio: String) = Calificacion(
         curso = nombreCurso,
-        nombre = itemname?.takeIf { it.isNotBlank() } ?: "Total del curso",
+        nombre = limpiarHtml(itemname.orEmpty()).ifBlank { "Total del curso" },
         nota = notaVisible(gradeformatted).takeIf { it.esNotaReal() }.orEmpty(),
         porcentaje = limpiarHtml(percentageformatted).takeIf { it.esNotaReal() }.orEmpty(),
         notaMaxima = grademax,
@@ -848,8 +842,8 @@ class ActividadesRepository(
                 val limite = evento.timesort.takeIf { it > 0 }
                 Actividad(
                     id = evento.id,
-                    nombre = evento.name,
-                    curso = evento.course?.fullname.orEmpty(),
+                    nombre = limpiarHtml(evento.name),
+                    curso = limpiarHtml(evento.course?.fullname.orEmpty()),
                     tipo = Clasificador.tipoDesdeModulo(evento.modulename),
                     fechaLimite = limite,
                     estado = if (limite != null && limite < ahora) {

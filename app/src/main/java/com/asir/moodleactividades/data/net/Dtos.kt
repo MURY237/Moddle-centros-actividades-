@@ -34,7 +34,15 @@ data class CursoConTareasDto(
     val fullname: String = "",
     val shortname: String = "",
     val assignments: List<TareaDto> = emptyList()
-)
+) {
+    val nombreLegible: String get() = nombreDeCurso(fullname, shortname)
+}
+
+/**
+ * Cómo se llama una asignatura, igual venga de donde venga: Tareas, Notas y Asignaturas se
+ * cruzan por el nombre. Moodle lo manda preparado para la web, con «&amp;» por «&».
+ */
+internal fun nombreDeCurso(largo: String, corto: String): String = limpiarHtml(largo).ifBlank { limpiarHtml(corto) }
 
 @Serializable
 data class TareaDto(
@@ -176,7 +184,9 @@ data class CursoMatriculadoDto(
     val id: Long = 0,
     val fullname: String = "",
     val shortname: String = ""
-)
+) {
+    val nombreLegible: String get() = nombreDeCurso(fullname, shortname)
+}
 
 @Serializable
 data class EventosCalendarioDto(

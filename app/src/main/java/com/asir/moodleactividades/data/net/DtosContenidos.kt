@@ -27,7 +27,7 @@ data class CursoDto(
 ) {
     fun comoAsignatura(ahora: Long) = Asignatura(
         id = id,
-        nombre = limpiarHtml(fullname).ifBlank { limpiarHtml(shortname) },
+        nombre = nombreDeCurso(fullname, shortname),
         nombreCorto = limpiarHtml(shortname),
         progreso = progress,
         archivada = hidden || (enddate in 1 until ahora),

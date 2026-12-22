@@ -90,7 +90,7 @@ class RepositorioContenidos(
 
     private suspend fun leerAsignaturas(cliente: MoodleClient, sesion: Sesion, ahora: Long): List<Asignatura> =
         cliente.decodificar<List<CursoDto>>(
-            cliente.invocar(Llamada.de("core_enrol_get_users_courses", "userid" to sesion.idUsuario))
+            cliente.invocar(Llamada.de("core_enrol_get_users_courses", "userid" to idDelAlumno(cliente, sesion, sesionStore)))
         ).map { it.comoAsignatura(ahora) }
             .filter { it.nombre.isNotBlank() }
             .sortedWith(compareByDescending<Asignatura> { it.favorita }.thenBy { it.archivada }.thenBy { it.nombre.lowercase() })
