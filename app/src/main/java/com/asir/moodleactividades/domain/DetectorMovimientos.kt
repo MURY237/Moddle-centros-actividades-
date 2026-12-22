@@ -311,7 +311,7 @@ object DetectorMovimientos {
             aprobada = if (conNota) veredicto(actual) else null,
             comentario = actual.comentario.takeIf { it.isNotBlank() },
             url = actual.url,
-            claveNota = actual.clave
+            claveNota = actual.identidad
         )
     }
 }

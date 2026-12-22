@@ -62,6 +62,18 @@ class WidgetEntregas : AppWidgetProvider() {
             if (ids.isNotEmpty()) pintar(contexto, gestor, ids)
         }
 
+        /** Hay lanzadores que no dejan ponerlo desde la app: entonces no se ofrece. */
+        fun sePuedePedir(contexto: Context): Boolean =
+            AppWidgetManager.getInstance(contexto)?.isRequestPinAppWidgetSupported == true
+
+        /** Android enseña el widget y pregunta dónde ponerlo. */
+        fun pedir(contexto: Context) {
+            runCatching {
+                AppWidgetManager.getInstance(contexto)
+                    .requestPinAppWidget(ComponentName(contexto, WidgetEntregas::class.java), null, null)
+            }
+        }
+
         private fun pintar(contexto: Context, gestor: AppWidgetManager, ids: IntArray) {
             val guardado = CacheActividades(contexto).leer()
             val ahora = System.currentTimeMillis() / 1000

@@ -12,6 +12,7 @@ import com.asir.moodleactividades.domain.Calificacion
 import com.asir.moodleactividades.domain.FiltroNotas
 import com.asir.moodleactividades.domain.NotasDeCurso
 import com.asir.moodleactividades.domain.Veredicto
+import com.asir.moodleactividades.domain.de
 import com.asir.moodleactividades.ui.mensajeDeError
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -45,7 +46,7 @@ data class NotasUiState(
     val totalCalificadas: Int get() = visibles.sumOf { it.calificadas }
 
     fun veredicto(calificacion: Calificacion): Veredicto =
-        Aprobado.evaluar(calificacion, ajustes[calificacion.clave])
+        Aprobado.evaluar(calificacion, ajustes.de(calificacion))
 }
 
 class NotasViewModel(
@@ -119,15 +120,16 @@ class NotasViewModel(
         }
     }
 
-    private fun buscar(clave: String): Calificacion? =
-        _estado.value.todos.firstNotNullOfOrNull { curso ->
-            curso.calificaciones.firstOrNull { it.clave == clave } ?: curso.total?.takeIf { it.clave == clave }
-        }
+    /** Por lo que la identifica o, si no está, por la asignatura y el nombre. */
+    private fun buscar(clave: String): Calificacion? {
+        val todas = _estado.value.todos.flatMap { curso -> curso.calificaciones + listOfNotNull(curso.total) }
+        return todas.firstOrNull { it.identidad == clave } ?: todas.firstOrNull { it.clave == clave }
+    }
 
     fun cerrarDetalle() = _estado.update { it.copy(detalle = null) }
 
     fun ajustar(calificacion: Calificacion, ajuste: AjusteNota) {
-        val ajustes = almacenAjustes.guardar(calificacion.clave, ajuste)
+        val ajustes = almacenAjustes.guardar(calificacion, ajuste)
         _estado.update { it.copy(ajustes = ajustes) }
     }
 
@@ -163,6 +165,7 @@ class NotasViewModel(
     }
 
     fun refrescar() {
+        if (_estado.value.cargando) return
         _estado.update { it.copy(cargando = true, error = null) }
         viewModelScope.launch {
             runCatching { repositorio.cargarCalificaciones() }.fold(
@@ -177,7 +180,7 @@ class NotasViewModel(
                                 // La ficha abierta, con lo que acaba de llegar.
                                 detalle = it.detalle?.let { abierta ->
                                     lista.firstNotNullOfOrNull { curso ->
-                                        curso.calificaciones.firstOrNull { c -> c.clave == abierta.clave }
+                                        curso.calificaciones.firstOrNull { c -> c.identidad == abierta.identidad }
                                     } ?: abierta
                                 }
                             )

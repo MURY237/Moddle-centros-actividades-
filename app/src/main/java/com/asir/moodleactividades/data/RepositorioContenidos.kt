@@ -7,6 +7,7 @@ import com.asir.moodleactividades.data.net.Llamada
 import com.asir.moodleactividades.data.net.MoodleClient
 import com.asir.moodleactividades.data.net.MoodleException
 import com.asir.moodleactividades.data.net.TemaDto
+import com.asir.moodleactividades.data.net.comoTemas
 import com.asir.moodleactividades.data.net.decodificar
 import com.asir.moodleactividades.domain.Asignatura
 import com.asir.moodleactividades.domain.ContenidoCurso
@@ -59,9 +60,10 @@ class RepositorioContenidos(
         val (cliente, sesion) = conectar()
         val asignaturas = leerAsignaturas(cliente, sesion, ahora)
         withContext(Dispatchers.IO) {
+            comprobarQueSigue(sesion)
             almacen.guardar(CopiaAsignaturas(asignaturas, ahora))
         }
-        leerContenidos(cliente, asignaturas.filterNot { it.archivada }, ahora)
+        leerContenidos(cliente, sesion, asignaturas.filterNot { it.archivada }, ahora)
         runCatching { leerAnuncios(cliente, sesion, asignaturas, ahora) }
         almacen.avisarCambio()
     }
@@ -69,8 +71,8 @@ class RepositorioContenidos(
     /** Solo una, al abrirla: es una petición y se ve lo último sin esperar por las demás. */
     suspend fun cargarAsignatura(asignatura: Asignatura, ahora: Long = System.currentTimeMillis() / 1000) =
         cerrojo.withLock {
-            val (cliente, _) = conectar()
-            leerContenidos(cliente, listOf(asignatura), ahora).firstOrNull()?.getOrThrow()
+            val (cliente, sesion) = conectar()
+            leerContenidos(cliente, sesion, listOf(asignatura), ahora).firstOrNull()?.getOrThrow()
             almacen.avisarCambio()
         }
 
@@ -88,6 +90,11 @@ class RepositorioContenidos(
         return MoodleClient(sesion.urlSitio, sesion.token) to sesion
     }
 
+    /** Lo que Moodle ha contestado a una sesión que ya se ha cerrado no se guarda. */
+    private fun comprobarQueSigue(sesion: Sesion) {
+        if (!sesionStore.sigueAbierta(sesion)) throw MoodleException(null, "La sesión se ha cerrado.")
+    }
+
     private suspend fun leerAsignaturas(cliente: MoodleClient, sesion: Sesion, ahora: Long): List<Asignatura> =
         cliente.decodificar<List<CursoDto>>(
             cliente.invocar(Llamada.de("core_enrol_get_users_courses", "userid" to idDelAlumno(cliente, sesion, sesionStore)))
@@ -97,6 +104,7 @@ class RepositorioContenidos(
 
     private suspend fun leerContenidos(
         cliente: MoodleClient,
+        sesion: Sesion,
         asignaturas: List<Asignatura>,
         ahora: Long
     ): List<Result<ContenidoCurso>> {
@@ -110,12 +118,13 @@ class RepositorioContenidos(
                 ContenidoCurso(
                     idCurso = asignatura.id,
                     curso = asignatura.nombre,
-                    temas = cliente.decodificar<List<TemaDto>>(texto).map { it.comoTema() },
+                    temas = cliente.decodificar<List<TemaDto>>(texto).comoTemas(),
                     momento = ahora
                 )
             }
         }
         withContext(Dispatchers.IO) {
+            comprobarQueSigue(sesion)
             // Un curso sin un solo tema es una respuesta en blanco: no se cambia por lo que hay.
             val utiles = leidos.mapNotNull { it.getOrNull() }.filter { it.temas.isNotEmpty() }
             val antes = almacen.contenidos(utiles.map { it.idCurso })
@@ -153,6 +162,7 @@ class RepositorioContenidos(
             momento = ahora
         )
         withContext(Dispatchers.IO) {
+            comprobarQueSigue(sesion)
             val antes = almacen.anuncios()
             oyente?.let { runCatching { it.anuncios(antes, ahoraLeidos) } }
             almacen.guardar(DetectorContenidos.copiaDeAnuncios(antes, ahoraLeidos, foros.mapTo(mutableSetOf()) { it.id }))

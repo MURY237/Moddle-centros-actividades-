@@ -17,6 +17,7 @@ import com.asir.moodleactividades.domain.DetectorContenidos
 import com.asir.moodleactividades.domain.DetectorMovimientos
 import com.asir.moodleactividades.domain.Movimiento
 import com.asir.moodleactividades.domain.NotasDeCurso
+import com.asir.moodleactividades.domain.de
 
 /**
  * Lo que pasa con cada consulta a Moodle, la haga la pantalla o el trabajo de fondo: se
@@ -50,7 +51,7 @@ class AvisadorMovimientos(contexto: Context) : OyenteMovimientos, OyenteContenid
                 ahora = ahora,
                 momento = momento,
                 legado = antes?.legado ?: false
-            ) { Aprobado.evaluar(it, ajustes[it.clave]).aprobada }
+            ) { Aprobado.evaluar(it, ajustes.de(it)).aprobada }
         )
     }
 

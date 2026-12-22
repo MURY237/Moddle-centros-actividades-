@@ -88,6 +88,8 @@ data class AccionesAsignaturas(
     val cambiarVista: (VistaAsignatura) -> Unit = {},
     val desplegar: (Long, Boolean) -> Unit = { _, _ -> },
     val abrirRecurso: (Recurso) -> Unit = {},
+    /** Un fichero enlazado en el texto de un tema: se baja y se abre. */
+    val abrirEnlazado: (Adjunto) -> Unit = {},
     val abrirAnuncio: (Anuncio) -> Unit = {},
     val verTareas: (Asignatura) -> Unit = {},
     val verNotas: (Asignatura) -> Unit = {}
@@ -147,6 +149,7 @@ fun AsignaturasScreen(
             cambiarVista = viewModel::cambiarVista,
             desplegar = viewModel::desplegar,
             abrirRecurso = abrirRecurso,
+            abrirEnlazado = bajarYAbrir,
             abrirAnuncio = viewModel::abrirAnuncio,
             verTareas = alVerTareas,
             verNotas = alVerNotas

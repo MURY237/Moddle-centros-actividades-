@@ -48,6 +48,15 @@ class SesionStore(contexto: Context) {
         )
     }
 
+    /**
+     * Entre preguntar a Moodle y guardar lo que contesta puede haberse cerrado la sesión, o
+     * entrado otra persona: entonces la respuesta ya no es de quien usa la app.
+     */
+    fun sigueAbierta(sesion: Sesion): Boolean = leer()?.token == sesion.token
+
+    /** De quién era la última sesión, para saber si quien entra es otro; null si no se sabe. */
+    fun ultimoAlumno(): String? = prefs.getString(CLAVE_ULTIMO_ALUMNO, null)
+
     fun ultimaUrl(): String = prefs.getString(CLAVE_URL, "").orEmpty()
 
     fun guardarSsoPendiente(urlSitio: String, passport: String, ahora: Long = System.currentTimeMillis() / 1000) {
@@ -80,7 +89,9 @@ class SesionStore(contexto: Context) {
     /** Cierra la sesión. Se queda solo la URL del centro, para no tener que volver a escribirla. */
     fun borrar() {
         PreferenciasCifradas.borrar(cifradas, prefs, CLAVE_TOKEN)
+        val alumno = prefs.getLong(CLAVE_ID_USUARIO, 0).takeIf { it > 0 }?.let { alumnoDe(ultimaUrl(), it) }
         prefs.edit()
+            .apply { if (alumno != null) putString(CLAVE_ULTIMO_ALUMNO, alumno) }
             .remove(CLAVE_USUARIO)
             .remove(CLAVE_NOMBRE)
             .remove(CLAVE_SITIO)
@@ -90,14 +101,18 @@ class SesionStore(contexto: Context) {
             .apply()
     }
 
-    private companion object {
-        const val CLAVE_URL = "url_sitio"
-        const val CLAVE_TOKEN = "token"
-        const val CLAVE_USUARIO = "usuario"
-        const val CLAVE_NOMBRE = "nombre"
-        const val CLAVE_SITIO = "sitio"
-        const val CLAVE_PASSPORT = "passport"
-        const val CLAVE_PASSPORT_MOMENTO = "passport_momento"
-        const val CLAVE_ID_USUARIO = "id_usuario"
+    companion object {
+        private const val CLAVE_URL = "url_sitio"
+        private const val CLAVE_TOKEN = "token"
+        private const val CLAVE_USUARIO = "usuario"
+        private const val CLAVE_NOMBRE = "nombre"
+        private const val CLAVE_SITIO = "sitio"
+        private const val CLAVE_PASSPORT = "passport"
+        private const val CLAVE_PASSPORT_MOMENTO = "passport_momento"
+        private const val CLAVE_ID_USUARIO = "id_usuario"
+        private const val CLAVE_ULTIMO_ALUMNO = "ultimo_alumno"
+
+        /** El número de alumno solo vale dentro de su Moodle. */
+        fun alumnoDe(urlSitio: String, idUsuario: Long) = "$idUsuario@$urlSitio"
     }
 }

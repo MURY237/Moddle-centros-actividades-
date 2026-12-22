@@ -87,8 +87,10 @@ import com.asir.moodleactividades.ui.notas.FichaNota
 import com.asir.moodleactividades.ui.notas.NotasScreen
 import com.asir.moodleactividades.ui.notas.NotasUiState
 import com.asir.moodleactividades.ui.notas.NotasViewModel
+import com.asir.moodleactividades.ui.novedades.HojaNovedades
 import com.asir.moodleactividades.ui.theme.LocalColoresAsignatura
 import com.asir.moodleactividades.ui.theme.repartoDeColores
+import com.asir.moodleactividades.widget.WidgetEntregas
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -116,6 +118,10 @@ fun PantallaPrincipal(
     val ir: (Seccion) -> Unit = { recorrido = recorrido.ir(it) }
     val volver: () -> Unit = { recorrido = recorrido.atras() }
     var vistaHorario by rememberSaveable { mutableStateOf(VistaHorario.CLASES) }
+    var contarNovedades by rememberSaveable { mutableStateOf(dependencias.novedades.pendientes()) }
+    val ponerWidget: (() -> Unit)? = remember {
+        if (WidgetEntregas.sePuedePedir(contexto)) ({ WidgetEntregas.pedir(contexto) }) else null
+    }
 
     val actividades: ActividadesViewModel = viewModel(key = "actividades-$generacion", factory = fabrica(dependencias::actividades))
     val notas: NotasViewModel = viewModel(key = "notas-$generacion", factory = fabrica(dependencias::notas))
@@ -456,6 +462,7 @@ fun PantallaPrincipal(
                         alCambiarAjustes = { ajustes.cambiar(it, contexto) },
                         aspecto = estadoAspecto,
                         alCambiarAspecto = dependencias.aspecto::cambiar,
+                        alPonerWidget = ponerWidget,
                         asistencia = estadoAsistencia,
                         alComprobarAsistencia = asistencia::comprobar,
                         alVerFaltasSeneca = { ir(Seccion.FALTAS) },
@@ -470,6 +477,12 @@ fun PantallaPrincipal(
         FichaActividad(actividades)
         FichaNota(notas)
         estadoInforme.texto?.let { DialogoTexto("Informe de tu Moodle", it, informe::cerrar) }
+        if (contarNovedades) {
+            HojaNovedades(alPonerWidget = ponerWidget) {
+                dependencias.novedades.marcar()
+                contarNovedades = false
+            }
+        }
     }
 }
 

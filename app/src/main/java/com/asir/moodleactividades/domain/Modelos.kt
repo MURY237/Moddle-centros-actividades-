@@ -103,8 +103,11 @@ data class Calificacion(
 ) {
     val calificada: Boolean get() = nota.isNotBlank()
 
-    /** Las calificaciones no traen identificador, así que la clave es dónde y cómo se llaman. */
+    /** Dónde está y cómo se llama. Puede repetirse: el examen y la tarea para subirlo. */
     val clave: String get() = "$curso|$nombre"
+
+    /** Cuál es exactamente: su enlace lleva el identificador de Moodle. Sin enlace, [clave]. */
+    val identidad: String get() = url?.takeIf { it.isNotBlank() } ?: clave
 }
 
 @Serializable

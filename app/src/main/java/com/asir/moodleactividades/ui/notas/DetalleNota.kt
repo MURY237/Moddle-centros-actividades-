@@ -193,7 +193,7 @@ fun DetalleNotaContenido(
 @Composable
 private fun CampoMaxima(calificacion: Calificacion, actual: AjusteNota, alAjustar: (AjusteNota) -> Unit) {
     val foco = LocalFocusManager.current
-    var texto by rememberSaveable(calificacion.clave) {
+    var texto by rememberSaveable(calificacion.identidad) {
         mutableStateOf(actual.notaMaxima?.let(Aprobado::cifra).orEmpty())
     }
     val escrita = Aprobado.maximaEscrita(texto)

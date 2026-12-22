@@ -92,6 +92,7 @@ import com.asir.moodleactividades.ui.netacad.NetacadUiState
 import com.asir.moodleactividades.ui.notas.AccionesNotas
 import com.asir.moodleactividades.ui.notas.DetalleNotaContenido
 import com.asir.moodleactividades.ui.notas.NotasContenido
+import com.asir.moodleactividades.ui.novedades.NovedadesContenido
 import com.asir.moodleactividades.ui.theme.LocalColoresAsignatura
 import com.asir.moodleactividades.ui.theme.MoodleActividadesTheme
 import com.asir.moodleactividades.ui.theme.Tono
@@ -365,6 +366,10 @@ class CapturasTest {
         capturar("80-widget-oscuro", oscuro = true, alto = 640) { Widgets() }
     }
 
+    @Test fun novedades() = capturar("41-novedades", alto = 760) { Novedades() }
+
+    @Test fun novedadesLetraGrande() = capturar("41-novedades-letra-grande", alto = 1100, letra = 1.5f) { Novedades() }
+
     @Test fun ajustes() = capturar("40-ajustes", alto = 2300) { Ajustes() }
 
     @Test fun ajustesOscuro() = capturar("40-ajustes-oscuro", oscuro = true, alto = 2300) { Ajustes() }
@@ -448,6 +453,9 @@ private fun Widgets() {
 }
 
 @Composable
+private fun Novedades() = Surface(color = MaterialTheme.colorScheme.surface) { NovedadesContenido(alPonerWidget = {}, alCerrar = {}) }
+
+@Composable
 private fun Ajustes() {
     AcercaDeScreen(
         ajustes = AjustesAvisos(),
@@ -455,6 +463,7 @@ private fun Ajustes() {
         alCambiarAjustes = {},
         aspecto = Aspecto(),
         alCambiarAspecto = {},
+        alPonerWidget = {},
         asistencia = AsistenciaUiState(
             sondeo = SondeoAsistencia("moodle.ejemplo.es", "4.1.9", 412, emptyList())
         ),

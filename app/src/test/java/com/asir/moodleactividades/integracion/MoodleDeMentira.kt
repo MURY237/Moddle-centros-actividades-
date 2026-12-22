@@ -26,6 +26,18 @@ class MoodleDeMentira(private val ahora: Long) {
     var notaDeAcl = "-"
     var sinLotes = false
 
+    /** Dos exámenes que se llaman igual: el cuestionario y otro puesto a mano, sin enlace. */
+    var notasRepetidas = false
+
+    /** Un tema con otro dentro, como desde Moodle 4.5. */
+    var conSubseccion = false
+
+    /** Quién es el alumno del token con el que se entra. */
+    var idAlumno = 5
+
+    /** Se llama con cada función pedida, antes de contestar. */
+    var alPedir: (String) -> Unit = {}
+
     /** Cada función pedida, suelta o dentro de un lote. */
     val pedidas: MutableList<String> = Collections.synchronizedList(mutableListOf())
     val peticiones: MutableList<String> = Collections.synchronizedList(mutableListOf())
@@ -64,9 +76,10 @@ class MoodleDeMentira(private val ahora: Long) {
 
     private fun responder(funcion: String, argumento: (String) -> String?): String {
         pedidas += funcion
+        alPedir(funcion)
         return when (funcion) {
             "core_webservice_get_site_info" ->
-                """{"sitename":"IES de Prueba","username":"lucia","fullname":"LUCÍA FERNÁNDEZ GARCÍA","userid":5,"release":"4.1.9",
+                """{"sitename":"IES de Prueba","username":"lucia","fullname":"LUCÍA FERNÁNDEZ GARCÍA","userid":$idAlumno,"release":"4.1.9",
                     "functions":[{"name":"core_course_get_contents","version":"1"}]}"""
 
             "core_enrol_get_users_courses" -> """
@@ -109,7 +122,7 @@ class MoodleDeMentira(private val ahora: Long) {
                 {"usergrades":[{"courseid":12,"userid":5,"gradeitems":[
                     {"id":1,"itemname":"Consultas GROUP BY","itemtype":"mod","itemmodule":"assign","iteminstance":303,"cmid":205,"grademax":10,"gradeformatted":"8,50",
                      "percentageformatted":"85,00 %","gradedategraded":${ahora - 9 * dia},"gradeishidden":false},
-                    {"id":2,"itemname":"Examen oral","itemtype":"manual","itemmodule":null,"grademax":10,"gradeformatted":"4,00","percentageformatted":"40,00 %","gradedategraded":${ahora - 3 * dia}},
+                    {"id":2,"itemname":"Examen oral","itemtype":"manual","itemmodule":null,"grademax":10,"gradeformatted":"4,00","percentageformatted":"40,00 %","gradedategraded":${ahora - 3 * dia}},${if (notasRepetidas) REPETIDAS.replace("HOY", ahora.toString()).replace("SITIO", url) else ""}
                     {"id":3,"itemname":null,"itemtype":"course","grademax":10,"gradeformatted":"6,25","percentageformatted":"62,50 %"}]}]}"""
             else """
                 {"usergrades":[{"courseid":11,"userid":5,"gradeitems":[
@@ -140,7 +153,7 @@ class MoodleDeMentira(private val ahora: Long) {
                 {"id":102,"url":"${url}mod/resource/view.php?id=102","name":"Apuntes de VLAN","modname":"resource","uservisible":true,"completion":1,"completiondata":{"state":1},
                  "contents":[{"type":"file","filename":"vlan.pdf","filesize":2400000,"fileurl":"${url}webservice/pluginfile.php/8/vlan.pdf","timemodified":100,"mimetype":"application/pdf"}]},
                 {"id":104,"url":"${url}mod/assign/view.php?id=104","name":"Práctica 3: VLAN","modname":"assign","uservisible":true,"completion":1,"completiondata":{"state":0}},
-                {"id":108,"name":"Examen de la UD3","modname":"quiz","uservisible":false,"availabilityinfo":"Disponible desde <b>enero</b>","completion":0}${if (materialNuevo) nuevo else ""}]}]"""
+                {"id":108,"name":"Examen de la UD3","modname":"quiz","uservisible":false,"availabilityinfo":"Disponible desde <b>enero</b>","completion":0}${if (materialNuevo) nuevo else ""}${if (conSubseccion) SUBSECCION else ""}]}]"""
     }
 
     private fun anunciosDeRedes(): String {
@@ -151,6 +164,16 @@ class MoodleDeMentira(private val ahora: Long) {
     }
 
     private companion object {
+        /** Cierra el tema en el que va y abre otro: así las manda Moodle. */
+        const val SUBSECCION = """
+            ,{"id":111,"instance":7,"name":"Ampliación","modname":"subsection","uservisible":true}]},
+             {"id":3,"name":"Ampliación","summary":"<p>Para quien quiera más.</p>","section":2,"uservisible":true,"component":"mod_subsection","itemid":7,"modules":[
+                {"id":112,"name":"VLAN privadas","modname":"url","contents":[{"type":"url","filename":"VLAN","fileurl":"https://www.cisco.com/pvlan"}]}"""
+
+        const val REPETIDAS = """
+            {"id":6,"itemname":"Consultas GROUP BY","itemtype":"mod","itemmodule":"quiz","iteminstance":409,"cmid":299,"grademax":7,"gradeformatted":"3,00","percentageformatted":"","gradedategraded":HOY},
+            {"id":7,"itemname":"Examen oral","itemtype":"manual","itemmodule":null,"grademax":10,"gradeformatted":"9,00","percentageformatted":"90,00 %","gradedategraded":HOY},"""
+
         const val CONTENIDO_DE_BASES = """
             [{"id":21,"name":"SQL","summary":"","section":1,"uservisible":true,"modules":[
                 {"id":205,"name":"Consultas GROUP BY","modname":"assign","uservisible":true,"completion":0}]}]"""

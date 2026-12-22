@@ -51,6 +51,7 @@ import com.asir.moodleactividades.domain.FiltroNotas
 import com.asir.moodleactividades.domain.NotasDeCurso
 import com.asir.moodleactividades.domain.OrigenVeredicto
 import com.asir.moodleactividades.domain.Veredicto
+import com.asir.moodleactividades.domain.de
 import com.asir.moodleactividades.ui.componentes.AvisoSinActualizar
 import com.asir.moodleactividades.ui.componentes.BotonActualizar
 import com.asir.moodleactividades.ui.componentes.CabeceraPantalla
@@ -125,7 +126,7 @@ fun FichaNota(viewModel: NotasViewModel) {
     estado.detalle?.let { calificacion ->
         HojaDetalleNota(
             calificacion = calificacion,
-            ajuste = estado.ajustes[calificacion.clave],
+            ajuste = estado.ajustes.de(calificacion),
             veredicto = estado.veredicto(calificacion),
             alAjustar = { viewModel.ajustar(calificacion, it) },
             alCerrar = viewModel::cerrarDetalle,

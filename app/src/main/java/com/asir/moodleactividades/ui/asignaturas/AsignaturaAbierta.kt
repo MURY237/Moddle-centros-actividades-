@@ -223,11 +223,17 @@ private fun Temas(temas: List<Tema>, visto: Long?, estado: AsignaturasUiState, a
     ) {
         items(conAlgo, key = { it.id }) { tema ->
             val abierto = estado.desplegados[tema.id] ?: (tema.id in abiertosDeEntrada)
-            TarjetaTema(tema, abierto, tema.recursos.count(esNuevo), { acciones.desplegar(tema.id, !abierto) }) {
+            TarjetaTema(
+                tema = tema,
+                abierto = abierto,
+                nuevos = tema.recursos.count(esNuevo),
+                alAlternar = { acciones.desplegar(tema.id, !abierto) },
+                alAbrirFichero = acciones.abrirEnlazado
+            ) {
                 tema.recursos.forEach { recurso ->
                     DivisorFila()
                     if (recurso.tipo == TipoRecurso.TEXTO) {
-                        TextoDelTema(recurso.descripcion)
+                        TextoDelTema(recurso.descripcion, acciones.abrirEnlazado)
                     } else {
                         FilaRecurso(
                             recurso = recurso,
@@ -248,6 +254,7 @@ private fun TarjetaTema(
     abierto: Boolean,
     nuevos: Int,
     alAlternar: () -> Unit,
+    alAbrirFichero: (Adjunto) -> Unit,
     contenido: @Composable () -> Unit
 ) {
     val cuantos = tema.recursos.count { it.tipo != TipoRecurso.TEXTO }
@@ -294,7 +301,7 @@ private fun TarjetaTema(
         if (abierto) {
             if (tema.resumen.isNotBlank()) {
                 DivisorFila()
-                TextoDelTema(tema.resumen)
+                TextoDelTema(tema.resumen, alAbrirFichero)
             }
             contenido()
         }
@@ -302,9 +309,14 @@ private fun TarjetaTema(
 }
 
 @Composable
-private fun TextoDelTema(html: String) {
+private fun TextoDelTema(html: String, alAbrirFichero: (Adjunto) -> Unit) {
     if (html.isBlank()) return
-    TextoHtml(html, tamano = 14f, modifier = Modifier.padding(horizontal = Espacio.l, vertical = Espacio.m))
+    TextoHtml(
+        html = html,
+        tamano = 14f,
+        alAbrirFichero = alAbrirFichero,
+        modifier = Modifier.padding(horizontal = Espacio.l, vertical = Espacio.m)
+    )
 }
 
 @Composable

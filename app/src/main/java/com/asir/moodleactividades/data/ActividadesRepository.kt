@@ -62,7 +62,9 @@ class ActividadesRepository(
     private val cache: CacheActividades,
     private val cacheNotas: CacheCalificaciones,
     /** Quien apunta y avisa de lo que cambia; null en lo que no lo necesita. */
-    private val oyente: OyenteMovimientos? = null
+    private val oyente: OyenteMovimientos? = null,
+    /** Ha entrado otra persona sin que la anterior cerrase sesión: hay que borrar lo suyo. */
+    private val alCambiarDeAlumno: () -> Unit = {}
 ) {
 
     fun sesionGuardada(): Sesion? = sesionStore.leer()
@@ -159,6 +161,12 @@ class ActividadesRepository(
     private suspend fun completarSesion(sitio: String, token: String): Sesion {
         val cliente = MoodleClient(sitio, token)
         val info: SiteInfoDto = cliente.decodificar(cliente.invocar("core_webservice_get_site_info"))
+        // Al caducar una sesión se conservan sus copias, para no perderlas al volver a entrar.
+        // Si quien entra es otro, vería notas que no son suyas y todo le saldría como nuevo.
+        val anterior = sesionStore.ultimoAlumno()
+        if (anterior != null && anterior != SesionStore.alumnoDe(sitio, info.userid)) {
+            withContext(Dispatchers.IO) { alCambiarDeAlumno() }
+        }
         val sesion = Sesion(
             urlSitio = sitio,
             token = token,
@@ -204,6 +212,7 @@ class ActividadesRepository(
             .distinct()
             .ifEmpty { anterior?.asignaturas.orEmpty() }
 
+        comprobarQueSigue(sesion)
         // Lo que ha cambiado se mira antes de sobrescribir la copia: comparar después ya no
         // encontraría nada. Que falle no puede impedir guardar la carga.
         oyente?.let { avisar ->
@@ -423,9 +432,11 @@ class ActividadesRepository(
      * recién publicada de una que ya estaba ahí.
      */
     suspend fun cargarCalificaciones(): List<NotasDeCurso> {
-        val cursos = consultarCalificaciones()
+        val sesion = sesionStore.leer() ?: throw MoodleException(null, "No hay ninguna sesión iniciada.")
+        val cursos = consultarCalificaciones(sesion)
         if (cursos.isEmpty()) return cursos
 
+        comprobarQueSigue(sesion)
         val anterior = cacheNotas.leer()
         val momento = System.currentTimeMillis() / 1000
         // Como con las actividades: lo nuevo se mira antes de sobrescribir la copia.
@@ -434,6 +445,11 @@ class ActividadesRepository(
         }
         cacheNotas.guardar(DetectorMovimientos.copiaAGuardar(anterior?.cursos, cursos), momento)
         return cursos
+    }
+
+    /** Lo que Moodle ha contestado a una sesión que ya se ha cerrado no se guarda. */
+    private fun comprobarQueSigue(sesion: Sesion) {
+        if (!sesionStore.sigueAbierta(sesion)) throw MoodleException(null, "La sesión se ha cerrado.")
     }
 
     /** Las asignaturas en las que está matriculado, que no siempre tienen actividades. */
@@ -447,8 +463,7 @@ class ActividadesRepository(
         )
     )
 
-    private suspend fun consultarCalificaciones(): List<NotasDeCurso> = coroutineScope {
-        val sesion = sesionStore.leer() ?: throw MoodleException(null, "No hay ninguna sesión iniciada.")
+    private suspend fun consultarCalificaciones(sesion: Sesion): List<NotasDeCurso> = coroutineScope {
         val cliente = MoodleClient(sesion.urlSitio, sesion.token)
 
         val cursos = misCursos(cliente, sesion)
@@ -703,10 +718,11 @@ class ActividadesRepository(
         }
     }
 
-    /** Los libros recién leídos, por curso, y cuándo: ver [leerLibros]. */
+    /** Los libros recién leídos, por curso, cuándo y con qué sesión: ver [leerLibros]. */
     private val cerrojoLibros = Mutex()
     private var librosRecientes: Map<Long, NotasCursoDto> = emptyMap()
     private var momentoLibros = 0L
+    private var tokenLibros: String? = null
 
     /**
      * El libro de calificaciones de cada curso, tal como lo da Moodle. Al abrir la app, Tareas
@@ -716,7 +732,10 @@ class ActividadesRepository(
     private suspend fun leerLibros(cliente: MoodleClient, idsCurso: List<Long>): Map<Long, Result<NotasCursoDto>> =
         cerrojoLibros.withLock {
             val ids = idsCurso.distinct()
-            val vigentes = if (System.currentTimeMillis() - momentoLibros < VIDA_LIBROS_MS) librosRecientes else emptyMap()
+            // Los de otra sesión son las notas de otra persona, aunque la asignatura sea la misma.
+            val token = sesionStore.leer()?.token
+            val sirven = token == tokenLibros && System.currentTimeMillis() - momentoLibros < VIDA_LIBROS_MS
+            val vigentes = if (sirven) librosRecientes else emptyMap()
             val faltan = ids.filter { it !in vigentes }
             val leidos = faltan.zip(
                 cliente.invocarVarias(
@@ -727,6 +746,7 @@ class ActividadesRepository(
             if (faltan.isNotEmpty()) {
                 librosRecientes = vigentes + leidos.mapNotNull { (id, libro) -> libro.getOrNull()?.let { id to it } }
                 momentoLibros = System.currentTimeMillis()
+                tokenLibros = token
             }
             ids.associateWith { id -> vigentes[id]?.let { Result.success(it) } ?: leidos.getValue(id) }
         }

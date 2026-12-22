@@ -13,7 +13,7 @@ class DtosContenidosTest {
 
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
 
-    private fun temas(texto: String) = json.decodeFromString<List<TemaDto>>(texto).map { it.comoTema() }
+    private fun temas(texto: String) = json.decodeFromString<List<TemaDto>>(texto).comoTemas()
 
     @Test
     fun `un tema trae sus recursos con lo que hace falta para abrirlos`() {
@@ -56,6 +56,31 @@ class DtosContenidosTest {
 
         assertEquals(TipoRecurso.FORO, recurso.tipo)
         assertNull(recurso.hecho)
+    }
+
+    @Test
+    fun `una subseccion sale dentro de su tema y no suelta al final`() {
+        // Moodle 4.5: la subsección es un módulo en su tema y, aparte, una sección con lo suyo.
+        val temas = temas(
+            """
+            [{"id":1,"name":"General","section":0,"component":null,"itemid":null,"modules":[]},
+             {"id":2,"name":"UD3","section":1,"component":null,"itemid":null,"modules":[
+                {"id":10,"instance":3,"name":"Guion","modname":"resource"},
+                {"id":11,"instance":7,"name":"Prácticas","modname":"subsection"},
+                {"id":12,"instance":4,"name":"Repaso","modname":"quiz"}]},
+             {"id":3,"name":"Prácticas &amp; entregas","summary":"<p>En parejas</p>","section":2,"component":"mod_subsection","itemid":7,"modules":[
+                {"id":20,"instance":8,"name":"Práctica 1","modname":"assign"}]},
+             {"id":4,"name":"Sin sitio","section":3,"component":"mod_subsection","itemid":99,"modules":[
+                {"id":30,"instance":9,"name":"Enlace","modname":"url"}]}]
+            """
+        )
+
+        assertEquals(listOf("General", "UD3", "Sin sitio"), temas.map { it.nombre })
+        val recursos = temas[1].recursos
+        assertEquals(listOf(10L, 11L, 20L, 12L), recursos.map { it.id })
+        assertEquals(TipoRecurso.TEXTO, recursos[1].tipo)
+        assertEquals("<h4>Prácticas &amp; entregas</h4><p>En parejas</p>", recursos[1].descripcion)
+        assertEquals("lo de dentro, un paso más adentro", listOf(0, 0, 1, 0), recursos.map { it.sangria })
     }
 
     @Test

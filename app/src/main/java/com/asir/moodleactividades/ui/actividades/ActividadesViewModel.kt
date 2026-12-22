@@ -240,6 +240,7 @@ class ActividadesViewModel(
     }
 
     fun refrescar() {
+        if (_estado.value.cargando) return
         _estado.update { it.copy(cargando = true, error = null) }
         viewModelScope.launch {
             runCatching { repositorio.cargarActividades() }.fold(

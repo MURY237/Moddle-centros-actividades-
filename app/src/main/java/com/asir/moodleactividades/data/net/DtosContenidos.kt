@@ -44,22 +44,71 @@ data class TemaDto(
     val section: Int = 0,
     val uservisible: Boolean = true,
     val availabilityinfo: String? = null,
-    val modules: List<ModuloDto> = emptyList()
+    val modules: List<ModuloDto> = emptyList(),
+    /** Desde Moodle 4.5, «mod_subsection» si no es un tema, sino una subsección de otro. */
+    val component: String = "",
+    /** De qué módulo es esa subsección: su «instance». */
+    val itemid: Long = 0
 ) {
-    fun comoTema() = Tema(
+    fun comoTema(recursos: List<Recurso> = modules.map { it.comoRecurso() }) = Tema(
         id = id,
         numero = section,
         nombre = limpiarHtml(name),
         resumen = htmlGuardable(summary),
         disponible = uservisible,
         motivo = parrafos(availabilityinfo, 300),
-        recursos = modules.map { it.comoRecurso() }
+        recursos = recursos
     )
 }
+
+/**
+ * Los temas como se ven en Moodle. Las subsecciones llegan como temas sueltos, al final, y en su
+ * sitio solo hay un módulo que las señala: se ponen ahí, con su nombre de rótulo y lo suyo un
+ * paso más adentro.
+ */
+fun List<TemaDto>.comoTemas(): List<Tema> {
+    val subsecciones = filter { it.component == SUBSECCION }.associateBy { it.itemid }
+    val colocadas = mutableSetOf<Long>()
+    val temas = filter { it.component != SUBSECCION }.map { tema ->
+        tema.comoTema(
+            recursos = tema.modules.flatMap { modulo ->
+                val dentro = subsecciones[modulo.instance]?.takeIf { modulo.modname == "subsection" }
+                if (dentro == null) {
+                    listOf(modulo.comoRecurso())
+                } else {
+                    colocadas += dentro.itemid
+                    dentro.comoSubseccion(modulo.id)
+                }
+            }
+        )
+    }
+    // Una sin sitio conocido no se pierde: sale como un tema más.
+    return temas + subsecciones.values.filter { it.itemid !in colocadas }.map { it.comoTema() }
+}
+
+private fun TemaDto.comoSubseccion(idModulo: Long): List<Recurso> {
+    val rotulo = Recurso(
+        id = idModulo,
+        nombre = limpiarHtml(name),
+        tipo = TipoRecurso.TEXTO,
+        descripcion = "<h4>${escaparHtml(limpiarHtml(name))}</h4>" + htmlGuardable(summary) +
+            if (uservisible) "" else "<p><i>${escaparHtml(parrafos(availabilityinfo, 300))}</i></p>",
+        disponible = uservisible
+    )
+    return listOf(rotulo) + modules.map { modulo ->
+        modulo.comoRecurso().let { it.copy(sangria = (it.sangria + 1).coerceAtMost(3)) }
+    }
+}
+
+private fun escaparHtml(texto: String): String =
+    texto.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+private const val SUBSECCION = "mod_subsection"
 
 @Serializable
 data class ModuloDto(
     val id: Long = 0,
+    val instance: Long = 0,
     val name: String = "",
     val modname: String = "",
     val url: String? = null,

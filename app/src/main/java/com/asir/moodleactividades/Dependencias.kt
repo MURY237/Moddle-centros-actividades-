@@ -21,6 +21,7 @@ import com.asir.moodleactividades.data.DescargaAdjuntos
 import com.asir.moodleactividades.data.EntregasManuales
 import com.asir.moodleactividades.data.HistorialAvisos
 import com.asir.moodleactividades.data.InformadorMoodle
+import com.asir.moodleactividades.data.NovedadesVistas
 import com.asir.moodleactividades.data.PreferenciasAspecto
 import com.asir.moodleactividades.data.PreferenciasAvisos
 import com.asir.moodleactividades.data.RegistroMovimientos
@@ -38,6 +39,7 @@ import com.asir.moodleactividades.data.grupos.VistosGrupos
 import com.asir.moodleactividades.notificaciones.AvisadorMovimientos
 import com.asir.moodleactividades.notificaciones.AvisosEnviados
 import com.asir.moodleactividades.notificaciones.Empuje
+import com.asir.moodleactividades.notificaciones.Recordatorios
 import com.asir.moodleactividades.notificaciones.RecordatoriosWorker
 import com.asir.moodleactividades.ui.actividades.ActividadesViewModel
 import com.asir.moodleactividades.ui.ajustes.AjustesViewModel
@@ -92,7 +94,8 @@ class Dependencias(contexto: Context) {
             SesionStore(app),
             CacheActividades(app),
             CacheCalificaciones(app),
-            AvisadorMovimientos(app)
+            AvisadorMovimientos(app),
+            alCambiarDeAlumno = { cerrarSesion() }
         )
     }
     private val almacenContenidos by lazy { AlmacenContenidos(app) }
@@ -101,6 +104,7 @@ class Dependencias(contexto: Context) {
     val contenidos by lazy { RepositorioContenidos(SesionStore(app), almacenContenidos, AvisadorMovimientos(app)) }
     val conectividad by lazy { Conectividad(app) }
     val aspecto by lazy { PreferenciasAspecto(app) }
+    val novedades by lazy { NovedadesVistas(app) }
     val historial by lazy { HistorialAvisos(app) }
     val movimientos by lazy { RegistroMovimientos(app) }
     val sesionSeneca by lazy { SesionSeneca(app) }
@@ -193,6 +197,8 @@ class Dependencias(contexto: Context) {
     fun sesionCaducada() {
         RecordatoriosWorker.cancelar(app)
         repositorio.caducarSesion()
+        // Ya está en la pantalla de acceso: el aviso de que hay que volver a entrar sobra.
+        Recordatorios.quitarAvisoDeSesion(app)
     }
 }
 

@@ -236,10 +236,14 @@ object Recordatorios {
                 .setContentTitle("Vuelve a iniciar sesión")
                 .setContentText(texto)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(texto))
-                .setContentIntent(abrir(contexto, "ACTIVIDADES", "sesion".hashCode())),
+                .setContentIntent(abrir(contexto, "ACTIVIDADES", ID_SESION)),
             CANAL_MOVIMIENTOS,
-            "sesion".hashCode()
+            ID_SESION
         )
+    }
+
+    fun quitarAvisoDeSesion(contexto: Context) {
+        runCatching { NotificationManagerCompat.from(contexto).cancel(CANAL_MOVIMIENTOS, ID_SESION) }
     }
 
     /**
@@ -361,6 +365,7 @@ object Recordatorios {
 
     /** El resumen de cada grupo; la etiqueta es el canal, así que no choca entre canales. */
     private const val ID_RESUMEN = 0
+    private val ID_SESION = "sesion".hashCode()
 
     /** El azul de la app, para el icono pequeño de la barra de estado. */
     private val COLOR_MARCA = 0xFF1F5FD1.toInt()

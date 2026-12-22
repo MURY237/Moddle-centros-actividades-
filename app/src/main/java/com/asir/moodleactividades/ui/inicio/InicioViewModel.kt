@@ -78,7 +78,7 @@ data class InicioUiState(
             val actividades = Clasificador.aplicarMarcas(tareas.todas, tareas.marcadas)
             val conRetraso = Agenda.conRetraso(actividades, ahora)
             val recientes = EstadisticasNotas.ultimas(notas.todos, MAX_NOTAS)
-            val enLaTira = recientes.mapTo(mutableSetOf()) { it.clave }
+            val enLaTira = recientes.flatMapTo(mutableSetOf()) { listOf(it.identidad, it.clave) }
             return InicioUiState(
                 nombre = Agenda.nombreDePila(tareas.nombreUsuario),
                 cargando = tareas.cargando,

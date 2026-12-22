@@ -44,7 +44,7 @@ object EstadisticasNotas {
         notas = curso.calificaciones
             .filter { it.calificada }
             .mapNotNull { calificacion ->
-                sobreDiez(calificacion, ajustes[calificacion.clave])?.let { NotaSobreDiez(calificacion, it) }
+                sobreDiez(calificacion, ajustes.de(calificacion))?.let { NotaSobreDiez(calificacion, it) }
             }
             // Las que no tienen fecha, delante: no se sabe cuándo fueron, pero ya han pasado.
             .sortedBy { it.calificacion.fecha ?: 0L },

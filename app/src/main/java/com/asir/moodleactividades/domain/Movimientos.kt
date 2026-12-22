@@ -89,6 +89,7 @@ data class Movimiento(
     /** Sus nombres, cuando son varias. */
     val incluidas: List<String> = emptyList(),
     val url: String? = null,
+    /** Su enlace o, si no lo tiene y en lo apuntado hasta la 2.11, la asignatura y el nombre. */
     val claveNota: String? = null,
     val claveActividad: String? = null,
     /** La pone el registro al guardarlo. */

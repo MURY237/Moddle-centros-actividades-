@@ -32,6 +32,9 @@ import com.github.takahirom.roborazzi.captureScreenRoboImage
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume
 import org.junit.Before
@@ -42,6 +45,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.security.MessageDigest
+import java.util.Base64
 
 /**
  * La app entera contra un Moodle de mentira: se abre, carga, se navega por ella y se comprueba
@@ -129,6 +134,45 @@ class AppIntegracionTest {
         assertEquals("Bienvenida", app.dependencias.contenidos.guardado().anuncios!!.anuncios.single().titulo)
     }
 
+    @Test
+    fun `lo que llega despues de cerrar sesion no se guarda`() = runBlocking {
+        val dependencias = app.dependencias
+        moodle.alPedir = { if (it == "mod_quiz_get_quizzes_by_courses") dependencias.cerrarSesion() }
+        assertTrue(runCatching { dependencias.repositorio.cargarActividades() }.isFailure)
+        assertNull(dependencias.repositorio.instantaneaGuardada())
+
+        entrar()
+        moodle.alPedir = { if (it == "core_course_get_contents") dependencias.cerrarSesion() }
+        assertTrue(runCatching { dependencias.contenidos.cargar(ahora) }.isFailure)
+        assertTrue(dependencias.contenidos.guardado().contenidos.isEmpty())
+    }
+
+    @Test
+    fun `al caducar la sesion se conserva lo guardado, pero solo para el mismo alumno`() = runBlocking {
+        val dependencias = app.dependencias
+        dependencias.repositorio.cargarActividades()
+        dependencias.contenidos.cargar(ahora)
+
+        dependencias.sesionCaducada()
+        entrarPorElNavegador("token2")
+        assertNotNull("es la misma alumna", dependencias.repositorio.instantaneaGuardada())
+
+        dependencias.sesionCaducada()
+        moodle.idAlumno = 6
+        entrarPorElNavegador("token3")
+        assertNull("es otra persona", dependencias.repositorio.instantaneaGuardada())
+        assertTrue(dependencias.contenidos.guardado().asignaturas.isEmpty())
+        assertEquals(6L, SesionStore(app).leer()!!.idUsuario)
+    }
+
+    /** La vuelta del acceso con iDEA: el token, firmado como lo firma Moodle. */
+    private suspend fun entrarPorElNavegador(token: String) {
+        SesionStore(app).guardarSsoPendiente(moodle.url, "123")
+        val firma = MessageDigest.getInstance("MD5").digest((moodle.url + "123").toByteArray()).joinToString("") { "%02x".format(it) }
+        val carga = Base64.getEncoder().encodeToString("$firma:::$token".toByteArray())
+        app.dependencias.repositorio.completarSso("moodlemobile://token=$carga")
+    }
+
     // ---------------------------------------------------------------------- pantallas
 
     private fun esperar(texto: String) = try {
@@ -152,6 +196,7 @@ class AppIntegracionTest {
 
     @Test
     fun `se recorre la app entera sin que nada se caiga`() {
+        moodle.conSubseccion = true
         // Una lectura de ayer, para que lo de hoy salga como nuevo.
         runBlocking { app.dependencias.contenidos.cargar(ahora - 86_400) }
         moodle.materialNuevo = true
@@ -177,6 +222,7 @@ class AppIntegracionTest {
             compose.onNodeWithText("Planificación y Administración de Redes").performClick()
             esperar("UD3. VLAN")
             esperar("Apuntes de ACL")
+            esperar("VLAN privadas")
             foto("4-asignatura")
             compose.onNodeWithText("Examen de la UD3").performClick()
             esperar("Disponible desde enero")
@@ -219,6 +265,38 @@ class AppIntegracionTest {
             compose.onAllNodesWithText("Cambio de fecha del examen").onFirst()
             foto("8-anuncio")
         }
+    }
+
+    @Test
+    fun `de dos notas que se llaman igual se abre la que dice el aviso`() {
+        moodle.notasRepetidas = true
+        val intent = Intent(app, MainActivity::class.java)
+            .putExtra(MainActivity.EXTRA_SECCION, "NOTAS")
+            .putExtra(MainActivity.EXTRA_CLAVE, "${moodle.url}mod/quiz/view.php?id=299")
+        ActivityScenario.launch<MainActivity>(intent).use {
+            esperar("Según Moodle es sobre 7")
+            foto("9-nota")
+            atras(it)
+            pestana("Inicio")
+            esperar("Últimas notas")
+            compose.onNodeWithText("Últimas notas", ignoreCase = true).performScrollTo()
+            foto("10-inicio-notas")
+        }
+    }
+
+    @Test
+    fun `al actualizar desde una version anterior se cuentan las novedades una vez`() {
+        shadowOf(app.packageManager).getInternalMutablePackageInfo(app.packageName).apply {
+            firstInstallTime = 1_000
+            lastUpdateTime = 2_000
+        }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            esperar("Novedades de la 3.0")
+            foto("11-novedades")
+            compose.onNodeWithText("Entendido").performScrollTo().performClick()
+            compose.waitUntil(5_000) { compose.onAllNodesWithText("Novedades de la 3.0").fetchSemanticsNodes().isEmpty() }
+        }
+        assertFalse(app.dependencias.novedades.pendientes())
     }
 
     @Test

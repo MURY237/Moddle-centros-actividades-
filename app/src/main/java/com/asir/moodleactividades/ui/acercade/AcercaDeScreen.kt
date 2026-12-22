@@ -59,6 +59,7 @@ fun AcercaDeScreen(
     alCambiarAjustes: (AjustesAvisos) -> Unit,
     aspecto: Aspecto,
     alCambiarAspecto: (Aspecto) -> Unit,
+    alPonerWidget: (() -> Unit)?,
     asistencia: AsistenciaUiState,
     alComprobarAsistencia: () -> Unit,
     alVerFaltasSeneca: () -> Unit,
@@ -79,7 +80,7 @@ fun AcercaDeScreen(
                 .padding(horizontal = Espacio.lateral)
                 .padding(bottom = Espacio.xl)
         ) {
-            SeccionAspecto(aspecto, alCambiarAspecto)
+            SeccionAspecto(aspecto, alCambiarAspecto, alPonerWidget)
 
             AjustesAvisosSeccion(ajustes = ajustes, puedeNotificar = puedeNotificar, alCambiar = alCambiarAjustes)
 

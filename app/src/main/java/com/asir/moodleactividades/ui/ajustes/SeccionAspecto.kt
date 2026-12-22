@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
@@ -21,13 +22,20 @@ import com.asir.moodleactividades.data.Aspecto
 import com.asir.moodleactividades.data.TemaApp
 import com.asir.moodleactividades.ui.componentes.DivisorFila
 import com.asir.moodleactividades.ui.componentes.Espacio
+import com.asir.moodleactividades.ui.componentes.FilaAjuste
 import com.asir.moodleactividades.ui.componentes.FilaInterruptor
 import com.asir.moodleactividades.ui.componentes.Tarjeta
 import com.asir.moodleactividades.ui.componentes.TituloSeccion
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SeccionAspecto(aspecto: Aspecto, alCambiar: (Aspecto) -> Unit, modifier: Modifier = Modifier) {
+fun SeccionAspecto(
+    aspecto: Aspecto,
+    alCambiar: (Aspecto) -> Unit,
+    /** Null si el lanzador del móvil no deja ponerlo desde la app. */
+    alPonerWidget: (() -> Unit)?,
+    modifier: Modifier = Modifier
+) {
     Column(modifier = modifier) {
         TituloSeccion("Aspecto")
         Tarjeta(relleno = PaddingValues(0.dp)) {
@@ -59,6 +67,15 @@ fun SeccionAspecto(aspecto: Aspecto, alCambiar: (Aspecto) -> Unit, modifier: Mod
                     icono = Icons.Default.Palette,
                     activo = aspecto.coloresDelMovil,
                     alCambiar = { alCambiar(aspecto.copy(coloresDelMovil = it)) }
+                )
+            }
+            if (alPonerWidget != null) {
+                DivisorFila()
+                FilaAjuste(
+                    titulo = "Poner el widget",
+                    detalle = "Tus próximas entregas en la pantalla de inicio del móvil.",
+                    icono = Icons.Default.Widgets,
+                    alPulsar = alPonerWidget
                 )
             }
         }

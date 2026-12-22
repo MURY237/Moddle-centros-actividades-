@@ -525,7 +525,8 @@ private fun UltimasNotas(notas: List<NotaReciente>, acciones: AccionesInicio) {
             contentPadding = PaddingValues(horizontal = Espacio.lateral),
             horizontalArrangement = Arrangement.spacedBy(Espacio.s)
         ) {
-            items(notas, key = { it.calificacion.clave + it.calificacion.url.orEmpty() }) { nota ->
+            // Sin clave propia: dos notas puestas a mano pueden llamarse igual y no llevan enlace.
+            items(notas) { nota ->
                 TarjetaNota(nota) { acciones.abrirNota(nota.calificacion) }
             }
         }
