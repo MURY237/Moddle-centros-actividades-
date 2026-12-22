@@ -31,7 +31,6 @@ import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -64,6 +63,7 @@ import com.asir.moodleactividades.ui.componentes.CabeceraPantalla
 import com.asir.moodleactividades.ui.componentes.CalendarioMes
 import com.asir.moodleactividades.ui.componentes.Cargando
 import com.asir.moodleactividades.ui.componentes.ChipAsignatura
+import com.asir.moodleactividades.ui.componentes.ChipFiltro
 import com.asir.moodleactividades.ui.componentes.DivisorFila
 import com.asir.moodleactividades.ui.componentes.EntreFiltros
 import com.asir.moodleactividades.ui.componentes.Espacio
@@ -80,6 +80,7 @@ import com.asir.moodleactividades.ui.cuando
 import com.asir.moodleactividades.ui.esEnlaceWeb
 import com.asir.moodleactividades.ui.fechaDeHoy
 import com.asir.moodleactividades.ui.haceCuanto
+import com.asir.moodleactividades.ui.horaDe
 import com.asir.moodleactividades.ui.theme.Tono
 import com.asir.moodleactividades.ui.theme.colores
 import java.time.Instant
@@ -236,10 +237,10 @@ private fun Filtros(estado: ActividadesUiState, acciones: AccionesTareas, conEst
         if (conEstados) {
             FiltroEstado.entries.forEach { filtro ->
                 val cuantas = estado.cuentas[filtro] ?: 0
-                FilterChip(
-                    selected = estado.filtroEstado == filtro,
-                    onClick = { acciones.cambiarFiltro(filtro) },
-                    label = { Text(if (cuantas > 0) "${filtro.etiqueta} · $cuantas" else filtro.etiqueta) }
+                ChipFiltro(
+                    texto = if (cuantas > 0) "${filtro.etiqueta} · $cuantas" else filtro.etiqueta,
+                    elegido = estado.filtroEstado == filtro,
+                    alPulsar = { acciones.cambiarFiltro(filtro) }
                 )
             }
         }
@@ -384,7 +385,7 @@ private fun Calendario(
                 }
                 dia.entregas.forEachIndexed { indice, actividad ->
                     if (indice > 0 || dia.examenes.isNotEmpty()) DivisorFila()
-                    FilaEntrega(actividad, ahora) { acciones.abrirDetalle(actividad) }
+                    FilaEntrega(actividad, ahora, detalle = horaDe(actividad.fechaLimite, zona)) { acciones.abrirDetalle(actividad) }
                 }
             }
         }
@@ -443,21 +444,23 @@ fun TarjetaActividad(
                         modifier = Modifier.padding(start = Espacio.xs)
                     )
                 }
-                Text(
-                    text = when {
-                        conRetraso -> "Se admite hasta: " + cuando(actividad.cierre, ahora).minusculaInicial()
-                        else -> cuando(actividad.fechaLimite, ahora)
-                    },
-                    style = MaterialTheme.typography.labelLarge,
-                    color = when {
-                        urgente -> Tono.AVISO.colores().contenido
-                        porHacer -> MaterialTheme.colorScheme.onSurface
-                        else -> MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    modifier = Modifier.padding(top = Espacio.s)
-                )
-                val hayEtiquetas = !porHacer || actividad.nota != null || actividad.notaOculta ||
-                    actividad.prorroga != null || actividad.adjuntos.isNotEmpty()
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = Espacio.s)) {
+                    Text(
+                        text = when {
+                            conRetraso -> "Se admite hasta: " + cuando(actividad.cierre, ahora).minusculaInicial()
+                            else -> cuando(actividad.fechaLimite, ahora)
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        color = when {
+                            urgente -> Tono.AVISO.colores().contenido
+                            porHacer -> MaterialTheme.colorScheme.onSurface
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (actividad.adjuntos.isNotEmpty()) Adjuntos(actividad.adjuntos.size)
+                }
+                val hayEtiquetas = !porHacer || actividad.nota != null || actividad.notaOculta || actividad.prorroga != null
                 if (hayEtiquetas) {
                     FlowRow(
                         modifier = Modifier.padding(top = Espacio.s),
@@ -469,7 +472,6 @@ fun TarjetaActividad(
                         }
                         EtiquetaNota(actividad)
                         if (actividad.prorroga != null) EtiquetaEstado("Prórroga", Tono.INFO, conPunto = false)
-                        if (actividad.adjuntos.isNotEmpty()) Adjuntos(actividad.adjuntos.size)
                     }
                 }
             }

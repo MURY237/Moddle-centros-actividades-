@@ -72,5 +72,9 @@ fun cuando(
     }
 }
 
+/** «A las 23:59», para cuando el día ya está dicho. */
+fun horaDe(epochSegundos: Long?, zona: ZoneId = ZoneId.systemDefault()): String =
+    epochSegundos?.takeIf { it > 0 }?.let { "A las " + Instant.ofEpochSecond(it).atZone(zona).format(FORMATO_HORA) }.orEmpty()
+
 /** «Martes, 22 de diciembre». */
 fun fechaDeHoy(hoy: LocalDate): String = hoy.format(FORMATO_HOY).replaceFirstChar { it.uppercase(ESPANOL) }

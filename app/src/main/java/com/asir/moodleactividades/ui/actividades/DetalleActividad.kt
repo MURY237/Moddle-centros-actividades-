@@ -170,7 +170,7 @@ private fun Cabecera(actividad: Actividad, ahora: Long) {
 private fun Fechas(actividad: Actividad, ahora: Long) {
     val filas = buildList {
         actividad.apertura?.takeIf { it > ahora }?.let { add("Se abre" to formatearFecha(it)) }
-        val relativo = textoRelativo(actividad.fechaLimite, ahora)
+        val relativo = if (actividad.estado == EstadoActividad.ENTREGADA) "" else textoRelativo(actividad.fechaLimite, ahora)
         add(
             (if (actividad.tipo == TipoActividad.CUESTIONARIO) "Se cierra" else "Entrega") to
                 listOf(formatearFecha(actividad.fechaLimite), relativo).filter { it.isNotBlank() }.joinToString(" · ")

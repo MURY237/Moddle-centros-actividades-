@@ -9,6 +9,7 @@ import com.asir.moodleactividades.domain.Agenda
 import com.asir.moodleactividades.domain.Calificacion
 import com.asir.moodleactividades.domain.Clasificador
 import com.asir.moodleactividades.domain.DiaAgenda
+import com.asir.moodleactividades.domain.EstadisticasNotas
 import com.asir.moodleactividades.domain.EstadoActividad
 import com.asir.moodleactividades.domain.ExamenDeGrupo
 import com.asir.moodleactividades.domain.Movimiento
@@ -73,11 +74,7 @@ data class InicioUiState(
         ): InicioUiState {
             val actividades = Clasificador.aplicarMarcas(tareas.todas, tareas.marcadas)
             val conRetraso = Agenda.conRetraso(actividades, ahora)
-            val recientes = notas.todos
-                .flatMap { it.calificaciones }
-                .filter { it.calificada && it.fecha != null }
-                .sortedByDescending { it.fecha }
-                .take(MAX_NOTAS)
+            val recientes = EstadisticasNotas.ultimas(notas.todos, MAX_NOTAS)
             val enLaTira = recientes.mapTo(mutableSetOf()) { it.clave }
             return InicioUiState(
                 nombre = Agenda.nombreDePila(tareas.nombreUsuario),

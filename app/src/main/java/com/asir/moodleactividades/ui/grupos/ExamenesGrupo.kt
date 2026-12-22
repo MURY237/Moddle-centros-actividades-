@@ -53,6 +53,7 @@ import com.asir.moodleactividades.domain.LimitesGrupo
 import com.asir.moodleactividades.ui.componentes.CalendarioMes
 import com.asir.moodleactividades.ui.componentes.Espacio
 import com.asir.moodleactividades.ui.componentes.EtiquetaEstado
+import com.asir.moodleactividades.ui.componentes.Marca
 import com.asir.moodleactividades.ui.componentes.MarcasDia
 import com.asir.moodleactividades.ui.componentes.Tarjeta
 import com.asir.moodleactividades.ui.componentes.TituloSeccion
@@ -90,7 +91,7 @@ internal fun PanelExamenes(
                     mes = mes,
                     marcas = porDia.mapValues { (_, lista) ->
                         MarcasDia(
-                            colores = lista.map { punto },
+                            marcas = lista.map { Marca(punto, examen = true) },
                             texto = if (lista.size == 1) "un examen" else "${lista.size} exámenes"
                         )
                     },

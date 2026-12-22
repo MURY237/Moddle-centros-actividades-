@@ -73,6 +73,7 @@ import com.asir.moodleactividades.ui.componentes.TituloSeccion
 import com.asir.moodleactividades.ui.esEnlaceWeb
 import com.asir.moodleactividades.ui.haceCuanto
 import com.asir.moodleactividades.ui.theme.Tono
+import com.asir.moodleactividades.ui.theme.colorDeAsignatura
 import java.io.File
 
 /** Lo que otras pestañas saben de una asignatura, para enseñarlo en su tarjeta. */
@@ -336,8 +337,10 @@ private fun TarjetaAsignatura(
                         else -> "$cuantas pendientes"
                     },
                     resumen?.total?.let { "Total $it" },
-                    estado.contenidos[asignatura.id]?.materiales?.size?.takeIf { it > 0 }?.let { "$it materiales" }
-                )
+                    asignatura.progreso?.let { "${it.toInt()} % hecho" }
+                ).ifEmpty {
+                    listOfNotNull(estado.contenidos[asignatura.id]?.materiales?.size?.takeIf { it > 0 }?.let { "$it materiales" })
+                }
                 if (datos.isNotEmpty()) {
                     Text(
                         text = datos.joinToString(" · "),
@@ -346,7 +349,11 @@ private fun TarjetaAsignatura(
                     )
                 }
                 asignatura.progreso?.let { progreso ->
-                    BarraProgreso((progreso / 100).toFloat().coerceIn(0f, 1f), modifier = Modifier.padding(top = Espacio.s))
+                    BarraProgreso(
+                        progreso = (progreso / 100).toFloat(),
+                        color = colorDeAsignatura(asignatura.nombre).contenido,
+                        modifier = Modifier.padding(top = Espacio.s)
+                    )
                 }
             }
             if (nuevos > 0) EtiquetaEstado(if (nuevos == 1) "1 nuevo" else "$nuevos nuevos", Tono.INFO, conPunto = false)

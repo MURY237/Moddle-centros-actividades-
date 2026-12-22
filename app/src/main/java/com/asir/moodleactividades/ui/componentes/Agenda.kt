@@ -65,11 +65,17 @@ fun SiglasAsignatura(nombre: String, modifier: Modifier = Modifier, tamano: Dp =
 
 /** Una entrega en dos líneas: qué es, de qué asignatura y cuándo vence. */
 @Composable
-fun FilaEntrega(actividad: Actividad, ahora: Long, modifier: Modifier = Modifier, alPulsar: () -> Unit) {
+fun FilaEntrega(
+    actividad: Actividad,
+    ahora: Long,
+    modifier: Modifier = Modifier,
+    detalle: String = cuando(actividad.fechaLimite, ahora),
+    alPulsar: () -> Unit
+) {
     val hecha = actividad.estado == EstadoActividad.ENTREGADA
     FilaAgenda(
         titulo = actividad.nombre,
-        detalle = cuando(actividad.fechaLimite, ahora),
+        detalle = detalle,
         urgente = !hecha && (actividad.fechaLimite ?: Long.MAX_VALUE) - ahora < UN_DIA,
         modifier = modifier,
         alPulsar = alPulsar,
@@ -146,8 +152,10 @@ internal fun marcasDe(dia: DiaAgenda): MarcasDia? {
     if (dia.vacio) return null
     val examen = Tono.PELIGRO.colores().contenido
     val porHacer = dia.porHacer
+    val puntos = dia.examenes.map { Marca(examen, examen = true) } + porHacer.map { Marca(colorDeAsignatura(it.curso).contenido) }
     return MarcasDia(
-        colores = dia.examenes.map { examen } + porHacer.map { colorDeAsignatura(it.curso).contenido },
+        // Con todo entregado queda un punto gris: algo había, pero no hay nada que hacer.
+        marcas = puntos.ifEmpty { listOf(Marca(MaterialTheme.colorScheme.outline)) },
         texto = listOfNotNull(
             contar(dia.examenes, "un examen", "exámenes"),
             contar(porHacer, "una entrega", "entregas"),

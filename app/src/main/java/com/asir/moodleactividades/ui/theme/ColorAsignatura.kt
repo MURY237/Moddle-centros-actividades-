@@ -7,27 +7,31 @@ import androidx.compose.ui.graphics.Color
 /**
  * Un color por asignatura, el mismo en todas las pantallas. No hay verdes, rojos ni ámbar
  * puros: esos dicen si algo está entregado, suspenso o a punto de vencer.
+ *
+ * El orden importa: cada color se distingue bien del anterior y del siguiente, también con
+ * daltonismo, y las asignaturas seguidas en una lista reciben colores seguidos. Aun así, el
+ * color nunca va solo: lo acompañan siempre las siglas o el nombre.
  */
 private val PaletaClara = listOf(
-    ColoresTono(Color(0xFF2457C5), Color(0xFFE4EBFB)),
-    ColoresTono(Color(0xFF0B7285), Color(0xFFDDF1F5)),
-    ColoresTono(Color(0xFF8A3FA8), Color(0xFFF4E6F9)),
-    ColoresTono(Color(0xFFB03A74), Color(0xFFFBE5EF)),
-    ColoresTono(Color(0xFF4B4FCB), Color(0xFFE8E9FC)),
-    ColoresTono(Color(0xFF7D5A3C), Color(0xFFF4EBE3)),
-    ColoresTono(Color(0xFF3E6B57), Color(0xFFE3EFE9)),
-    ColoresTono(Color(0xFF51607A), Color(0xFFE9EDF3))
+    ColoresTono(Color(0xFF0A5FD6), Color(0xFFE4EDFC)), // azul
+    ColoresTono(Color(0xFFBE1E63), Color(0xFFFEE6EC)), // rosa
+    ColoresTono(Color(0xFF006E78), Color(0xFFDDF1F3)), // turquesa
+    ColoresTono(Color(0xFF5145C4), Color(0xFFEAE9FC)), // índigo
+    ColoresTono(Color(0xFF8A4B2A), Color(0xFFF7E9E1)), // cobre
+    ColoresTono(Color(0xFF7A2C86), Color(0xFFF6E7F8)), // púrpura
+    ColoresTono(Color(0xFF646B00), Color(0xFFEDEFDA)), // oliva
+    ColoresTono(Color(0xFF8F3F74), Color(0xFFFAE6F1)) // ciruela
 )
 
 private val PaletaOscura = listOf(
-    ColoresTono(Color(0xFFA9C2FF), Color(0xFF1C2B52)),
-    ColoresTono(Color(0xFF7DD3E3), Color(0xFF0E3540)),
-    ColoresTono(Color(0xFFE0B0F2), Color(0xFF3A2145)),
-    ColoresTono(Color(0xFFF7A8CB), Color(0xFF472033)),
-    ColoresTono(Color(0xFFBEC1FF), Color(0xFF282A57)),
-    ColoresTono(Color(0xFFDDBB9C), Color(0xFF3B2C20)),
-    ColoresTono(Color(0xFFA5D3BD), Color(0xFF1F352B)),
-    ColoresTono(Color(0xFFBAC6DA), Color(0xFF2A3342))
+    ColoresTono(Color(0xFF7FB2FF), Color(0xFF192C48)),
+    ColoresTono(Color(0xFFFF8FB4), Color(0xFF432029)),
+    ColoresTono(Color(0xFF4CC3CF), Color(0xFF0C3338)),
+    ColoresTono(Color(0xFFABA4FF), Color(0xFF29264C)),
+    ColoresTono(Color(0xFFE2A37F), Color(0xFF3D2719)),
+    ColoresTono(Color(0xFFE39BF0), Color(0xFF382238)),
+    ColoresTono(Color(0xFFC4CB62), Color(0xFF2C2E0E)),
+    ColoresTono(Color(0xFFE59ACB), Color(0xFF3D2133))
 )
 
 /** Qué color le toca a cada asignatura por su orden: así no se repite hasta la novena. */

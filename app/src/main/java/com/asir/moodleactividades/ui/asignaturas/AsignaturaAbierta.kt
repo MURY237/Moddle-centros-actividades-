@@ -102,7 +102,7 @@ internal fun AsignaturaAbierta(
     val visto = estado.vistos[asignatura.id]
 
     Column(modifier = modifier.fillMaxSize()) {
-        CabeceraPantalla(titulo = asignatura.nombre, alVolver = acciones.cerrar) {
+        CabeceraPantalla(titulo = asignatura.nombre, alVolver = acciones.cerrar, tituloLargo = true) {
             BotonActualizar(estado.cargando, acciones.refrescar)
         }
 

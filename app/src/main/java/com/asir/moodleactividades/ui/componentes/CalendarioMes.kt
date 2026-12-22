@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -43,9 +44,13 @@ private val ESPANOL = Locale.forLanguageTag("es-ES")
 private val TITULO_MES = DateTimeFormatter.ofPattern("LLLL yyyy", ESPANOL)
 internal val INICIALES_DIAS = listOf("L", "M", "X", "J", "V", "S", "D")
 
-/** Lo que hay un día: un punto de color por cada cosa y cómo se lee en voz alta. */
+/** Una cosa de un día. Los exámenes van en cuadrado: el color solo no basta para distinguirlos. */
 @Immutable
-data class MarcasDia(val colores: List<Color>, val texto: String)
+data class Marca(val color: Color, val examen: Boolean = false)
+
+/** Lo que hay un día, y cómo se lee en voz alta. */
+@Immutable
+data class MarcasDia(val marcas: List<Marca>, val texto: String)
 
 /**
  * Un mes en rejilla, de lunes a domingo. Los días con algo llevan un punto debajo por cada
@@ -150,8 +155,10 @@ private fun Dia(dia: LocalDate, marcas: MarcasDia?, esHoy: Boolean, elegido: Boo
 @Composable
 internal fun PuntosDia(marcas: MarcasDia?, unico: Color?, modifier: Modifier = Modifier) {
     Row(horizontalArrangement = Arrangement.spacedBy(2.dp), modifier = modifier) {
-        val puntos = marcas?.colores.orEmpty().take(MAX_PUNTOS)
-        puntos.forEach { color -> Box(modifier = Modifier.size(5.dp).background(unico ?: color, CircleShape)) }
+        val puntos = marcas?.marcas.orEmpty().take(MAX_PUNTOS)
+        puntos.forEach { marca ->
+            Box(modifier = Modifier.size(5.dp).background(unico ?: marca.color, if (marca.examen) RoundedCornerShape(1.dp) else CircleShape))
+        }
         if (puntos.isEmpty()) Box(modifier = Modifier.size(5.dp))
     }
 }

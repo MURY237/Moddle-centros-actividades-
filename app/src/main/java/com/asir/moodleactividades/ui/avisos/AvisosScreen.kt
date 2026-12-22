@@ -39,7 +39,6 @@ import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -66,10 +65,12 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.asir.moodleactividades.data.Aviso
 import com.asir.moodleactividades.data.TipoAviso
+import com.asir.moodleactividades.domain.Contenidos
 import com.asir.moodleactividades.domain.Movimiento
 import com.asir.moodleactividades.domain.TextosMovimiento
 import com.asir.moodleactividades.domain.TipoMovimiento
 import com.asir.moodleactividades.ui.componentes.CabeceraPantalla
+import com.asir.moodleactividades.ui.componentes.ChipFiltro
 import com.asir.moodleactividades.ui.componentes.EntreFiltros
 import com.asir.moodleactividades.ui.componentes.Espacio
 import com.asir.moodleactividades.ui.componentes.EstadoVacio
@@ -253,11 +254,7 @@ private fun ListaMovimientos(estado: AvisosUiState, acciones: AccionesAvisos, ah
         horizontalArrangement = EntreFiltros
     ) {
         FiltroMovimientos.entries.forEach { filtro ->
-            FilterChip(
-                selected = estado.filtro == filtro,
-                onClick = { acciones.cambiarFiltro(filtro) },
-                label = { Text(filtro.etiqueta) }
-            )
+            ChipFiltro(filtro.etiqueta, elegido = estado.filtro == filtro, alPulsar = { acciones.cambiarFiltro(filtro) })
         }
     }
 
@@ -326,7 +323,12 @@ fun FilaMovimiento(movimiento: Movimiento, ahora: Long, alPulsar: () -> Unit) {
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = TextosMovimiento.subtitulo(movimiento) + " · " + haceCuanto(movimiento.momento, ahora).lowercase(),
+                // Con el nombre entero de la asignatura no cabía cuándo ha sido.
+                text = listOfNotNull(
+                    Contenidos.siglas(movimiento.curso),
+                    movimiento.nombre.takeIf { movimiento.enNotas && movimiento.cantidad == 1 } ?: movimiento.contexto,
+                    haceCuanto(movimiento.momento, ahora).lowercase()
+                ).filter { it.isNotBlank() }.joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,

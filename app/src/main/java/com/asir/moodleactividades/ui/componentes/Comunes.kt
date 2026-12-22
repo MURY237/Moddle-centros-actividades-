@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -89,22 +90,41 @@ fun SelectorAsignatura(
     }
 }
 
+/** Un filtro de una fila. El elegido va en el color de la app: en gris apenas se distinguía. */
+@Composable
+fun ChipFiltro(texto: String, elegido: Boolean, alPulsar: () -> Unit, modifier: Modifier = Modifier, icono: (@Composable () -> Unit)? = null) {
+    FilterChip(
+        selected = elegido,
+        onClick = alPulsar,
+        label = { Text(texto) },
+        trailingIcon = icono,
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            selectedTrailingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
+        ),
+        border = FilterChipDefaults.filterChipBorder(
+            enabled = true,
+            selected = elegido,
+            borderColor = MaterialTheme.colorScheme.outline
+        ),
+        modifier = modifier
+    )
+}
+
 /** El mismo selector en un filtro de la fila: enseña las siglas, que con el nombre no cabría. */
 @Composable
 fun ChipAsignatura(asignaturas: List<String>, seleccionada: String?, alElegir: (String?) -> Unit) {
     var desplegado by remember { mutableStateOf(false) }
 
     Box {
-        FilterChip(
-            selected = seleccionada != null,
-            onClick = { desplegado = true },
-            label = { Text(seleccionada?.let { Contenidos.siglas(it) } ?: "Asignatura") },
-            trailingIcon = {
-                Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(18.dp))
-            },
-            modifier = Modifier.semantics {
-                contentDescription = "Asignatura: " + (seleccionada ?: "todas")
-            }
+        ChipFiltro(
+            texto = seleccionada?.let { Contenidos.siglas(it) } ?: "Asignatura",
+            elegido = seleccionada != null,
+            alPulsar = { desplegado = true },
+            icono = { Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            modifier = Modifier.semantics { contentDescription = "Asignatura: " + (seleccionada ?: "todas") }
         )
         DropdownMenu(expanded = desplegado, onDismissRequest = { desplegado = false }) {
             DropdownMenuItem(

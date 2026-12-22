@@ -140,6 +140,8 @@ fun extensionDe(nombre: String): String =
 fun tamanoLegible(bytes: Long): String? = when {
     bytes <= 0 -> null
     bytes < 1024 -> "$bytes B"
-    bytes < 1024 * 1024 -> String.format(Locale.getDefault(), "%.0f KB", bytes / 1024.0)
-    else -> String.format(Locale.getDefault(), "%.1f MB", bytes / (1024.0 * 1024))
+    bytes < 1024 * 1024 -> String.format(ESPANOL, "%.0f KB", bytes / 1024.0)
+    else -> String.format(ESPANOL, "%.1f MB", bytes / (1024.0 * 1024))
 }
+
+private val ESPANOL = Locale.forLanguageTag("es-ES")

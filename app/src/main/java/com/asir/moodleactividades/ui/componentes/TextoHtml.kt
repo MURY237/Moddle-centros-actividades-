@@ -3,6 +3,7 @@ package com.asir.moodleactividades.ui.componentes
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.method.LinkMovementMethod
+import android.text.style.BulletSpan
 import android.text.style.ClickableSpan
 import android.text.style.URLSpan
 import android.view.View
@@ -52,11 +53,24 @@ fun TextoHtml(
             vista.setTextColor(colorTexto)
             vista.setLinkTextColor(colorEnlace)
             vista.text = conEnlacesSeguros(html) { adjunto -> abrir?.invoke(adjunto) }
+                .conVinetas(vista.resources.displayMetrics.density, colorTexto)
         }
     )
 }
 
-private fun conEnlacesSeguros(html: String, alAbrirFichero: (Adjunto) -> Unit): Spanned {
+/** Las viñetas de Android van pegadas al texto: dos píxeles de hueco. */
+private fun SpannableStringBuilder.conVinetas(densidad: Float, color: Int): Spanned {
+    getSpans(0, length, BulletSpan::class.java).forEach { vineta ->
+        val inicio = getSpanStart(vineta)
+        val fin = getSpanEnd(vineta)
+        val como = getSpanFlags(vineta)
+        removeSpan(vineta)
+        setSpan(BulletSpan((10 * densidad).toInt(), color, (2.5f * densidad).toInt()), inicio, fin, como)
+    }
+    return this
+}
+
+private fun conEnlacesSeguros(html: String, alAbrirFichero: (Adjunto) -> Unit): SpannableStringBuilder {
     val texto = SpannableStringBuilder(HtmlCompat.fromHtml(html, HtmlCompat.FROM_HTML_MODE_COMPACT))
     // fromHtml deja los saltos del último párrafo: un hueco vacío debajo del texto.
     while (texto.isNotEmpty() && texto.last().isWhitespace()) texto.delete(texto.length - 1, texto.length)

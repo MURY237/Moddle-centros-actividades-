@@ -251,7 +251,7 @@ private fun Bloque(titulo: String, enlace: String?, alVerTodo: () -> Unit, conte
 
 @Composable
 private fun RotuloConEnlace(titulo: String, enlace: String?, alVerTodo: () -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
         TituloSeccion(titulo, modifier = Modifier.weight(1f))
         if (enlace != null) {
             Text(
@@ -261,7 +261,7 @@ private fun RotuloConEnlace(titulo: String, enlace: String?, alVerTodo: () -> Un
                 modifier = Modifier
                     .clip(MaterialTheme.shapes.small)
                     .clickable(role = Role.Button, onClick = alVerTodo)
-                    .padding(horizontal = Espacio.s, vertical = Espacio.s)
+                    .padding(start = Espacio.s, end = Espacio.xs, top = Espacio.s, bottom = 6.dp)
             )
         }
     }
@@ -356,11 +356,11 @@ private fun ConRetraso(actividades: List<Actividad>, ahora: Long, acciones: Acci
         Tarjeta(relleno = PaddingValues(0.dp)) {
             actividades.take(3).forEachIndexed { indice, actividad ->
                 if (indice > 0) DivisorFila()
-                FilaAjuste(
-                    titulo = actividad.nombre,
-                    detalle = "Con retraso hasta: " + cuando(actividad.cierre, ahora).lowercase(ESPANOL),
-                    alPulsar = { acciones.abrirActividad(actividad) }
-                )
+                FilaEntrega(
+                    actividad = actividad,
+                    ahora = ahora,
+                    detalle = "Se admite hasta: " + cuando(actividad.cierre, ahora).replaceFirstChar { it.lowercase(ESPANOL) }
+                ) { acciones.abrirActividad(actividad) }
             }
         }
     }
