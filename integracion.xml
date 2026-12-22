@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.asir.moodleactividades.integracion.AppIntegracionTest" tests="11" skipped="0" failures="0" errors="0" timestamp="2026-12-22T17:13:51" hostname="runnervmee2he" time="4.103">
+  <properties/>
+  <testcase name="se recorre la app entera sin que nada se caiga" classname="com.asir.moodleactividades.integracion.AppIntegracionTest" time="2.406"/>
+  <testcase name="lo que llega despues de cerrar sesion no se guarda" classname="com.asir.moodleactividades.integracion.AppIntegracionTest" time="0.12"/>
+  <testcase name="de dos notas que se llaman igual se abre la que dice el aviso" classname="com.asir.moodleactividades.integracion.AppIntegracionTest" time="0.628"/>
+  <testcase name="tocar el aviso de un anuncio lo abre" classname="com.asir.moodleactividades.integracion.AppIntegracionTest" time="0.291"/>
+  <testcase name="si el centro no agrupa peticiones sale todo igual" classname="com.asir.moodleactividades.integracion.AppIntegracionTest" time="0.042"/>
+  <testcase name="las tareas llegan con su estado, su plazo de verdad y en pocas peticiones" classname="com.asir.moodleactividades.integracion.AppIntegracionTest" time="0.051"/>
+  <testcase name="al llegar desde la 2_11 solo se avisa de lo que ha cambiado de verdad" classname="com.asir.moodleactividades.integracion.AppIntegracionTest" time="0.091"/>
+  <testcase name="al actualizar desde una version anterior se cuentan las novedades una vez" classname="com.asir.moodleactividades.integracion.AppIntegracionTest" time="0.259"/>
+  <testcase name="el informe del Moodle no dice nombres" classname="com.asir.moodleactividades.integracion.AppIntegracionTest" time="0.041"/>
+  <testcase name="al caducar la sesion se conserva lo guardado, pero solo para el mismo alumno" classname="com.asir.moodleactividades.integracion.AppIntegracionTest" time="0.098"/>
+  <testcase name="lo que cambia en una asignatura se apunta y se avisa una sola vez" classname="com.asir.moodleactividades.integracion.AppIntegracionTest" time="0.075"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
