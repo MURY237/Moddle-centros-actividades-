@@ -55,7 +55,6 @@ import com.asir.moodleactividades.ui.actualizacion.ActualizacionViewModel
 import com.asir.moodleactividades.ui.ajustes.AjustesViewModel
 import com.asir.moodleactividades.ui.ajustes.InformeViewModel
 import com.asir.moodleactividades.ui.asignaturas.AsignaturasScreen
-import com.asir.moodleactividades.ui.asignaturas.AsignaturasUiState
 import com.asir.moodleactividades.ui.asignaturas.AsignaturasViewModel
 import com.asir.moodleactividades.ui.asignaturas.ResumenAsignatura
 import com.asir.moodleactividades.ui.asistencia.AsistenciaViewModel
@@ -206,7 +205,6 @@ fun PantallaPrincipal(
     // Una vez por sesión y no en cada pestaña: dentro de una pestaña se repetía en cada cambio
     // de sección, volviendo a pedir el permiso.
     LaunchedEffect(Unit) {
-        Recordatorios.crearCanales(contexto)
         if (Recordatorios.puedeNotificar(contexto)) {
             RecordatoriosWorker.programar(contexto)
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -477,7 +475,9 @@ fun PantallaPrincipal(
         FichaActividad(actividades)
         FichaNota(notas)
         estadoInforme.texto?.let { DialogoTexto("Informe de tu Moodle", it, informe::cerrar) }
-        if (contarNovedades) {
+        // Si se ha entrado por una notificación, primero lo que se ha venido a ver.
+        val hayFicha = estadoActividades.detalle != null || estadoNotas.detalle != null || estadoAsignaturas.anuncio != null
+        if (contarNovedades && !hayFicha) {
             HojaNovedades(alPonerWidget = ponerWidget) {
                 dependencias.novedades.marcar()
                 contarNovedades = false

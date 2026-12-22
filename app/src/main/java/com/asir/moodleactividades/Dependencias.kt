@@ -69,6 +69,9 @@ class AppActividades : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Aquí y no en la pantalla: tras actualizar, el trabajo de fondo puede tener algo que
+        // avisar antes de que nadie abra la app, y sin su canal Android descarta el aviso.
+        Recordatorios.crearCanales(this)
         Empuje.iniciar(this)
         // Todo lo que cambia lo que hay por hacer pasa por aquí, también desde el trabajo de
         // fondo, que corre en este mismo proceso.
