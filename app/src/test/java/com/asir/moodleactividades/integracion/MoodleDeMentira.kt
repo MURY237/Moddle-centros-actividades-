@@ -118,17 +118,21 @@ class MoodleDeMentira(private val ahora: Long) {
 
             "mod_quiz_get_user_attempts" -> """{"attempts":[],"warnings":[]}"""
 
-            "gradereport_user_get_grade_items" -> if (argumento("courseid") == "12") """
+            "gradereport_user_get_grade_items" -> when (argumento("courseid")) {
+                "12" -> """
                 {"usergrades":[{"courseid":12,"userid":5,"gradeitems":[
                     {"id":1,"itemname":"Consultas GROUP BY","itemtype":"mod","itemmodule":"assign","iteminstance":303,"cmid":205,"grademax":10,"gradeformatted":"8,50",
                      "percentageformatted":"85,00 %","gradedategraded":${ahora - 9 * dia},"gradeishidden":false},
                     {"id":2,"itemname":"Examen oral","itemtype":"manual","itemmodule":null,"grademax":10,"gradeformatted":"4,00","percentageformatted":"40,00 %","gradedategraded":${ahora - 3 * dia}},${if (notasRepetidas) REPETIDAS.replace("HOY", ahora.toString()).replace("SITIO", url) else ""}
                     {"id":3,"itemname":null,"itemtype":"course","grademax":10,"gradeformatted":"6,25","percentageformatted":"62,50 %"}]}]}"""
-            else """
+                "11" -> """
                 {"usergrades":[{"courseid":11,"userid":5,"gradeitems":[
                     {"id":4,"itemname":"Práctica 4: ACL","itemtype":"mod","itemmodule":"assign","iteminstance":302,"cmid":105,"grademax":10,"gradeformatted":"$notaDeAcl",
                      "percentageformatted":"-","gradedategraded":${ahora - 60}},
                     {"id":5,"itemname":null,"itemtype":"course","grademax":10,"gradeformatted":"-"}]}]}"""
+                else -> """{"usergrades":[{"courseid":9,"userid":5,"gradeitems":[
+                    {"id":8,"itemname":null,"itemtype":"course","grademax":10,"gradeformatted":"7,80","percentageformatted":"78,00 %"}]}]}"""
+            }
 
             "core_calendar_get_action_events_by_timesort" -> """{"events":[],"firstid":0,"lastid":0}"""
 

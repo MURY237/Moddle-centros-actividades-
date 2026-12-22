@@ -437,6 +437,19 @@ class DetectorMovimientosTest {
     }
 
     @Test
+    fun `una prórroga que la versión anterior no leía no es un plazo ampliado ahora`() {
+        val deLa211 = actividad(1, fecha = ahora + 86_400)
+        val conProrroga = deLa211.copy(cmid = 40, fechaLimite = ahora + 5 * 86_400, prorroga = ahora + 5 * 86_400)
+
+        assertEquals(emptyList<Movimiento>(), deActividades(listOf(deLa211), listOf(conProrroga)))
+        // Desde entonces ya se sabe cuándo la ha dado.
+        assertEquals(
+            listOf(TipoMovimiento.PLAZO_CAMBIADO),
+            tipos(deActividades(listOf(deLa211.copy(cmid = 40)), listOf(conProrroga)))
+        )
+    }
+
+    @Test
     fun `una tarea sin nota que pasa a entregada es entrega registrada y al reabrirla vuelve a estar pendiente`() {
         val pendiente = actividad(1)
         val entregada = actividad(1, estado = EstadoActividad.ENTREGADA)

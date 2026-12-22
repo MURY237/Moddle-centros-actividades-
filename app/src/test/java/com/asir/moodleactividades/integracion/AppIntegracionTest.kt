@@ -21,12 +21,19 @@ import androidx.work.Configuration
 import androidx.work.WorkManager
 import com.asir.moodleactividades.AppActividades
 import com.asir.moodleactividades.MainActivity
+import com.asir.moodleactividades.data.ActividadesRepository
+import com.asir.moodleactividades.data.AjustesNotas
 import com.asir.moodleactividades.data.AlmacenContenidos
+import com.asir.moodleactividades.data.CacheActividades
+import com.asir.moodleactividades.data.CacheCalificaciones
 import com.asir.moodleactividades.data.RegistroMovimientos
 import com.asir.moodleactividades.data.Sesion
 import com.asir.moodleactividades.data.SesionStore
 import com.asir.moodleactividades.domain.EstadoActividad
+import com.asir.moodleactividades.domain.Movimiento
 import com.asir.moodleactividades.domain.TipoMovimiento
+import com.asir.moodleactividades.domain.de
+import com.asir.moodleactividades.notificaciones.AvisadorMovimientos
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import kotlinx.coroutines.runBlocking
@@ -163,6 +170,57 @@ class AppIntegracionTest {
         assertNull("es otra persona", dependencias.repositorio.instantaneaGuardada())
         assertTrue(dependencias.contenidos.guardado().asignaturas.isEmpty())
         assertEquals(6L, SesionStore(app).leer()!!.idUsuario)
+    }
+
+    /** Las copias tal como las dejaba la 2.11: sin los campos nuevos y con el «&amp;» de Moodle. */
+    @Test
+    fun `al llegar desde la 2_11 solo se avisa de lo que ha cambiado de verdad`() = runBlocking {
+        val dia = 86_400L
+        val redes = "Planificación y Administración de Redes"
+        val bases = "Gestión de Bases de Datos &amp; SQL"
+        val tarea = { id: Int, cmid: Int, nombre: String, curso: String, plazo: Long, mas: String ->
+            """{"id":$id,"nombre":"$nombre","curso":"$curso","tipo":"TAREA","fechaLimite":$plazo,
+                "url":"${moodle.url}mod/assign/view.php?id=$cmid","notaMaxima":10.0,$mas}"""
+        }
+        val nota = { nombre: String, curso: String, valor: String, tipo: String, url: String ->
+            """{"curso":"$curso","nombre":"$nombre","nota":"$valor","porcentaje":"","notaMaxima":10.0,"esTotalDelCurso":false,"tipo":"$tipo"$url}"""
+        }
+        preferencias("cache_actividades", "instantanea", """
+            {"actividades":[
+                ${tarea(301, 104, "Práctica 3: VLAN", redes, ahora + 3 * dia, """"estado":"PENDIENTE","calificada":false""")},
+                ${tarea(302, 105, "Práctica 4: ACL", redes, ahora - dia, """"estado":"NO_ENTREGADA","calificada":false""")},
+                ${tarea(303, 205, "Consultas GROUP BY", bases, ahora - 10 * dia, """"estado":"ENTREGADA","calificada":true,"nota":"8,50"""")},
+                {"id":401,"nombre":"Cuestionario de repaso","curso":"$redes","tipo":"CUESTIONARIO","fechaLimite":${ahora + 6 * 3600},
+                 "estado":"PENDIENTE","calificada":false,"url":"${moodle.url}mod/quiz/view.php?id=107","notaMaxima":10.0}],
+             "momento":${ahora - 3600},"asignaturas":["$redes","$bases"],"cuestionarios":true}""")
+        preferencias("cache_calificaciones", "instantanea", """
+            {"cursos":[
+                {"curso":"$redes","total":null,"delLibro":true,"calificaciones":[
+                    ${nota("Práctica 4: ACL", redes, "", "TAREA", ""","url":"${moodle.url}mod/assign/view.php?id=105"""")}]},
+                {"curso":"$bases","total":null,"delLibro":true,"calificaciones":[${nota("Examen oral", bases, "4,00", "OTRA", "")}]}],
+             "momento":${ahora - 3600},"formato":1}""")
+        preferencias("ajustes_notas", "ajustes", """{"$bases|Examen oral":{"aprobada":true}}""")
+        val dependencias = app.dependencias
+        assertEquals(4, dependencias.repositorio.instantaneaGuardada()!!.actividades.size)
+        assertEquals(2, dependencias.repositorio.notasGuardadas()!!.cursos.size)
+
+        dependencias.repositorio.cargarActividades(ahora)
+        val notas = dependencias.repositorio.cargarCalificaciones()
+        dependencias.contenidos.cargar(ahora)
+        assertEquals(emptyList<Movimiento>(), RegistroMovimientos(app).leer())
+        val oral = notas.flatMap { it.calificaciones }.single { it.nombre == "Examen oral" }
+        assertEquals("lo corregido a mano sigue", true, AjustesNotas(app).leer().de(oral)?.aprobada)
+
+        moodle.notaDeAcl = "7,00"
+        // Otro repositorio, como el del trabajo de fondo: el de la pantalla acaba de leer el libro.
+        ActividadesRepository(SesionStore(app), CacheActividades(app), CacheCalificaciones(app), AvisadorMovimientos(app))
+            .cargarCalificaciones()
+        val nuevos = RegistroMovimientos(app).leer()
+        assertEquals("$nuevos", listOf("7,00"), nuevos.map { it.notaDespues })
+    }
+
+    private fun preferencias(fichero: String, clave: String, json: String) {
+        app.getSharedPreferences(fichero, Context.MODE_PRIVATE).edit().putString(clave, json).commit()
     }
 
     /** La vuelta del acceso con iDEA: el token, firmado como lo firma Moodle. */
