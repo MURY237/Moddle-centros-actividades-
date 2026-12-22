@@ -63,6 +63,7 @@ import com.asir.moodleactividades.domain.Actividad
 import com.asir.moodleactividades.domain.Agenda
 import com.asir.moodleactividades.domain.Aprobado
 import com.asir.moodleactividades.domain.Calificacion
+import com.asir.moodleactividades.domain.Cita
 import com.asir.moodleactividades.domain.DiaAgenda
 import com.asir.moodleactividades.domain.HorariosBus
 import com.asir.moodleactividades.domain.Movimiento
@@ -85,6 +86,7 @@ import com.asir.moodleactividades.ui.componentes.Tarjeta
 import com.asir.moodleactividades.ui.componentes.TituloSeccion
 import com.asir.moodleactividades.ui.componentes.marcasDe
 import com.asir.moodleactividades.ui.cuando
+import com.asir.moodleactividades.ui.cuandoEsElDia
 import com.asir.moodleactividades.ui.fechaDeHoy
 import com.asir.moodleactividades.ui.notas.tonoDe
 import com.asir.moodleactividades.ui.theme.LocalTemaOscuro
@@ -395,15 +397,24 @@ private fun ProximosDias(estado: InicioUiState, hoy: LocalDate, ahora: Long, acc
     }
 }
 
-/** Sin un día elegido, las que siguen a la de arriba, caigan esta semana o más tarde. */
+/** Sin un día elegido, lo que sigue a la entrega de arriba, caiga esta semana o más tarde. */
 @Composable
 private fun Siguientes(estado: InicioUiState, ahora: Long, acciones: AccionesInicio) {
-    val despues = estado.proximas.drop(1).take(3)
-    despues.forEach { actividad ->
+    val primera = estado.proximas.firstOrNull()?.clave
+    val resto = estado.citas.filterNot { (it as? Cita.Entrega)?.actividad?.clave == primera }
+    val visibles = resto.take(4)
+    visibles.forEach { cita ->
         DivisorFila()
-        FilaEntrega(actividad, ahora) { acciones.abrirActividad(actividad) }
+        when (cita) {
+            is Cita.Entrega -> FilaEntrega(cita.actividad, ahora) { acciones.abrirActividad(cita.actividad) }
+            is Cita.Prueba -> FilaExamen(
+                examen = cita.examen,
+                cuando = if (cita.conHora) cuando(cita.momento, ahora) else cuandoEsElDia(cita.momento, ahora),
+                alPulsar = acciones.verGrupos
+            )
+        }
     }
-    val quedan = estado.proximas.size - 1 - despues.size
+    val quedan = resto.drop(visibles.size).count { it is Cita.Entrega }
     if (quedan > 0) {
         DivisorFila()
         FilaEnlace(if (quedan == 1) "Y 1 pendiente más" else "Y $quedan pendientes más", acciones.verTareas)

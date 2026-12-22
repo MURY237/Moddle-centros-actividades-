@@ -61,6 +61,25 @@ class AgendaTest {
     }
 
     @Test
+    fun `entregas y examenes van juntos por fecha`() {
+        val citas = Agenda.citas(
+            listOf(entrega("tarea", hoy.plusDays(2).atTime(12, 0).atZone(zona).toEpochSecond())),
+            listOf(
+                examen(1, hoy.plusDays(2), "09:15:00"),
+                examen(2, hoy.plusDays(2)),
+                examen(3, hoy, "08:00:00"),
+                examen(4, hoy)
+            ),
+            ahora,
+            zona
+        )
+
+        val orden = citas.map { if (it is Cita.Prueba) "examen ${it.examen.examen.id}" else (it as Cita.Entrega).actividad.nombre }
+        assertEquals("el de hoy a las 8 ya ha pasado; el que no tiene hora, aún no", listOf("examen 4", "examen 1", "tarea", "examen 2"), orden)
+        assertEquals(listOf(false, true, false), citas.filterIsInstance<Cita.Prueba>().map { it.conHora })
+    }
+
+    @Test
     fun `con retraso solo lo que el profesor aun admite`() {
         val lista = listOf(
             entrega("admitida", ahora - dia, EstadoActividad.NO_ENTREGADA, cierre = ahora + dia),

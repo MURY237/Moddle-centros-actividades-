@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Se repinta con cada carga de la app y de su trabajo de fondo; el repaso cada tres horas es
+     para que «mañana» pase a «hoy» aunque no haya habido ninguna. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_descripcion"
+    android:initialLayout="@layout/widget_entregas"
+    android:minWidth="180dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="140dp"
+    android:minResizeHeight="90dp"
+    android:maxResizeWidth="600dp"
+    android:maxResizeHeight="500dp"
+    android:previewLayout="@layout/widget_muestra"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="4"
+    android:targetCellHeight="2"
+    android:updatePeriodMillis="10800000"
+    android:widgetCategory="home_screen" />

@@ -1,6 +1,10 @@
 package com.asir.moodleactividades.data
 
 import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /**
  * Las actividades que el alumno ha dado por entregadas a mano, por su clave. Sirve para los
@@ -18,12 +22,17 @@ class EntregasManuales(contexto: Context) {
         val todas = if (entregada) leer() + clave else leer() - clave
         // Siempre un conjunto nuevo: Android no garantiza guardar el que devolvió al leer.
         prefs.edit().putStringSet(CLAVE, HashSet(todas)).apply()
+        _cambios.update { it + 1 }
         return todas
     }
 
     fun borrar() = prefs.edit().remove(CLAVE).apply()
 
-    private companion object {
-        const val CLAVE = "claves"
+    companion object {
+        private const val CLAVE = "claves"
+        private val _cambios = MutableStateFlow(0)
+
+        /** Sube al marcar o desmarcar una: el widget deja de enseñar lo que se da por hecho. */
+        val cambios: StateFlow<Int> = _cambios.asStateFlow()
     }
 }

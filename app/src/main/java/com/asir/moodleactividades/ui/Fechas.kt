@@ -11,6 +11,7 @@ private val ESPANOL = Locale.forLanguageTag("es-ES")
 private val FORMATO_FECHA = DateTimeFormatter.ofPattern("EEE d MMM, HH:mm", ESPANOL)
 private val FORMATO_HORA = DateTimeFormatter.ofPattern("HH:mm", ESPANOL)
 private val FORMATO_DIA_SEMANA = DateTimeFormatter.ofPattern("EEEE", ESPANOL)
+private val FORMATO_DIA = DateTimeFormatter.ofPattern("EEE d MMM", ESPANOL)
 private val FORMATO_CORTO = DateTimeFormatter.ofPattern("d MMM", ESPANOL)
 private val FORMATO_HOY = DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM", ESPANOL)
 
@@ -70,6 +71,21 @@ fun cuando(
         // A una semana justa, «el martes» sería tanto hoy como el que viene.
         in 2L..6L -> "El ${fecha.format(FORMATO_DIA_SEMANA)} a las $hora"
         else -> formatearFecha(epochSegundos, zona)
+    }
+}
+
+/** Lo mismo sin la hora, para lo que solo tiene día: «Hoy», «El jueves», «Vie 8 ene». */
+fun cuandoEsElDia(
+    epochSegundos: Long,
+    ahora: Long = System.currentTimeMillis() / 1000,
+    zona: ZoneId = ZoneId.systemDefault()
+): String {
+    val dia = Instant.ofEpochSecond(epochSegundos).atZone(zona).toLocalDate()
+    return when (ChronoUnit.DAYS.between(Instant.ofEpochSecond(ahora).atZone(zona).toLocalDate(), dia)) {
+        0L -> "Hoy"
+        1L -> "Mañana"
+        in 2L..6L -> "El " + dia.format(FORMATO_DIA_SEMANA)
+        else -> dia.format(FORMATO_DIA).replaceFirstChar { it.uppercase(ESPANOL) }
     }
 }
 

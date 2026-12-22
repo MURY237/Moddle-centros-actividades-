@@ -1,4 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Actividades Moodle</string>
+
+    <string name="widget_nombre">Próximas entregas</string>
+    <string name="widget_descripcion">Las próximas entregas de Moodle y los exámenes de tus grupos</string>
+    <string name="widget_nada">Nada pendiente con fecha</string>
+    <string name="widget_sin_datos">Abre la app para cargar tus tareas</string>
+    <string name="widget_muestra_1">Práctica 3: VLAN</string>
+    <string name="widget_muestra_1_cuando">Mañana a las 23:59</string>
+    <string name="widget_muestra_2">Examen de Bases de Datos</string>
+    <string name="widget_muestra_2_cuando">El jueves a las 09:15</string>
+
+    <string name="acceso_tareas">Tareas</string>
+    <string name="acceso_tareas_largo">Tareas pendientes</string>
+    <string name="acceso_asignaturas">Apuntes</string>
+    <string name="acceso_asignaturas_largo">Apuntes y anuncios</string>
+    <string name="acceso_notas">Notas</string>
+    <string name="acceso_notas_largo">Últimas notas</string>
+    <string name="acceso_horario">Horario</string>
+    <string name="acceso_horario_largo">Horario y autobús</string>
 </resources>

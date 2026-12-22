@@ -3,6 +3,7 @@ package com.asir.moodleactividades.domain
 import kotlinx.serialization.Serializable
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.util.Locale
 
@@ -20,6 +21,20 @@ data class DiaAgenda(
 
     /** Lo ya entregado se ve en el día, pero no cuenta: no hay nada que hacer con ello. */
     val porHacer: List<Actividad> get() = entregas.filter { it.estado != EstadoActividad.ENTREGADA }
+}
+
+/** Algo que está por venir y tiene fecha: una entrega de Moodle o un examen de un grupo. */
+sealed interface Cita {
+    val momento: Long
+
+    data class Entrega(val actividad: Actividad) : Cita {
+        override val momento: Long get() = actividad.fechaLimite ?: 0L
+    }
+
+    /** Sin hora puesta, [momento] es el final de ese día: no se sabe cuándo toca. */
+    data class Prueba(val examen: ExamenDeGrupo, override val momento: Long) : Cita {
+        val conHora: Boolean get() = examen.examen.horaLocal != null
+    }
 }
 
 /** Qué toca y cuándo. Lo usan Inicio, el calendario de Tareas y el widget. */
@@ -56,6 +71,21 @@ object Agenda {
         actividades
             .filter { it.estado == EstadoActividad.PENDIENTE && (it.fechaLimite ?: 0) > ahora }
             .sortedWith(compareBy({ it.fechaLimite }, { it.nombre }))
+
+    /** Entregas y exámenes juntos, lo más próximo primero. */
+    fun citas(
+        actividades: List<Actividad>,
+        examenes: List<ExamenDeGrupo>,
+        ahora: Long,
+        zona: ZoneId = ZoneId.systemDefault()
+    ): List<Cita> {
+        val pruebas = examenes.mapNotNull { examen ->
+            val dia = examen.examen.dia ?: return@mapNotNull null
+            val cuando = dia.atTime(examen.examen.horaLocal ?: LocalTime.of(23, 59)).atZone(zona).toEpochSecond()
+            Cita.Prueba(examen, cuando).takeIf { cuando > ahora }
+        }
+        return (proximas(actividades, ahora).map { Cita.Entrega(it) } + pruebas).sortedBy { it.momento }
+    }
 
     /**
      * Se ha pasado el plazo, pero el profesor sigue admitiendo entregas con retraso: es lo

@@ -1,10 +1,15 @@
 package com.asir.moodleactividades.capturas
 
+import android.view.LayoutInflater
+import android.widget.FrameLayout
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.filled.Quiz
@@ -19,8 +24,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.asir.moodleactividades.R
 import com.asir.moodleactividades.data.AjustesAvisos
+import com.asir.moodleactividades.data.Aspecto
 import com.asir.moodleactividades.data.net.Actualizacion
+import com.asir.moodleactividades.domain.Agenda
 import com.asir.moodleactividades.domain.Aprobado
 import com.asir.moodleactividades.domain.EstadoActividad
 import com.asir.moodleactividades.domain.FiltroNotas
@@ -85,6 +95,7 @@ import com.asir.moodleactividades.ui.theme.LocalColoresAsignatura
 import com.asir.moodleactividades.ui.theme.MoodleActividadesTheme
 import com.asir.moodleactividades.ui.theme.Tono
 import com.asir.moodleactividades.ui.theme.repartoDeColores
+import com.asir.moodleactividades.widget.WidgetEntregas
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assume
@@ -333,9 +344,16 @@ class CapturasTest {
         }
     }
 
-    @Test fun ajustes() = capturar("40-ajustes", alto = 1500) { Ajustes() }
+    @Test fun widget() = capturar("80-widget", alto = 640) { Widgets() }
 
-    @Test fun ajustesOscuro() = capturar("40-ajustes-oscuro", oscuro = true, alto = 1500) { Ajustes() }
+    @Test fun widgetOscuro() {
+        RuntimeEnvironment.setQualifiers("+night")
+        capturar("80-widget-oscuro", oscuro = true, alto = 640) { Widgets() }
+    }
+
+    @Test fun ajustes() = capturar("40-ajustes", alto = 2300) { Ajustes() }
+
+    @Test fun ajustesOscuro() = capturar("40-ajustes-oscuro", oscuro = true, alto = 2300) { Ajustes() }
 
     @Test fun detalleOscuro() = capturar("13-detalle-oscuro", oscuro = true) {
         Surface(color = MaterialTheme.colorScheme.surface) {
@@ -394,12 +412,35 @@ private fun Asignaturas() = AsignaturasContenido(
     AccionesAsignaturas(), ahora = Muestras.ahora
 )
 
+/** El widget con datos, sin nada y tal como sale en la lista de widgets del móvil. */
+@Composable
+private fun Widgets() {
+    val citas = Agenda.citas(Muestras.actividades, Muestras.examenes, Muestras.ahora)
+    val reparto = repartoDeColores(Muestras.nombresDeAsignaturas)
+    Column(modifier = Modifier.padding(Espacio.l), verticalArrangement = Arrangement.spacedBy(Espacio.l)) {
+        AndroidView(
+            factory = { WidgetEntregas.vista(it, citas, reparto, filas = 4, ahora = Muestras.ahora).apply(it, FrameLayout(it)) },
+            modifier = Modifier.fillMaxWidth().height(244.dp)
+        )
+        AndroidView(
+            factory = { WidgetEntregas.vista(it, emptyList(), reparto, filas = 2, ahora = Muestras.ahora).apply(it, FrameLayout(it)) },
+            modifier = Modifier.width(220.dp).height(90.dp)
+        )
+        AndroidView(
+            factory = { LayoutInflater.from(it).inflate(R.layout.widget_muestra, FrameLayout(it), false) },
+            modifier = Modifier.width(280.dp).height(140.dp)
+        )
+    }
+}
+
 @Composable
 private fun Ajustes() {
     AcercaDeScreen(
         ajustes = AjustesAvisos(),
         puedeNotificar = false,
         alCambiarAjustes = {},
+        aspecto = Aspecto(),
+        alCambiarAspecto = {},
         asistencia = AsistenciaUiState(
             sondeo = SondeoAsistencia("moodle.ejemplo.es", "4.1.9", 412, emptyList())
         ),

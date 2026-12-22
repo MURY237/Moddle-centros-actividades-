@@ -20,13 +20,10 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Grade
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -40,10 +37,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -62,6 +57,7 @@ import com.asir.moodleactividades.ui.componentes.CabeceraPantalla
 import com.asir.moodleactividades.ui.componentes.Cargando
 import com.asir.moodleactividades.ui.componentes.ChipAsignatura
 import com.asir.moodleactividades.ui.componentes.ChipFiltro
+import com.asir.moodleactividades.ui.componentes.DialogoTexto
 import com.asir.moodleactividades.ui.componentes.DivisorFila
 import com.asir.moodleactividades.ui.componentes.EntreFiltros
 import com.asir.moodleactividades.ui.componentes.Espacio
@@ -116,7 +112,7 @@ fun NotasScreen(
     )
 
     estado.diagnostico?.let { texto ->
-        DialogoDiagnostico(texto = texto, alCerrar = viewModel::cerrarDiagnostico)
+        DialogoTexto("Notas ocultas y exámenes", texto, viewModel::cerrarDiagnostico)
     }
 }
 
@@ -140,29 +136,6 @@ fun FichaNota(viewModel: NotasViewModel) {
             }
         )
     }
-}
-
-/** El diagnóstico de exámenes tipo test, seleccionable y copiable para mandarlo. */
-@Composable
-private fun DialogoDiagnostico(texto: String, alCerrar: () -> Unit) {
-    val portapapeles = LocalClipboardManager.current
-    AlertDialog(
-        onDismissRequest = alCerrar,
-        title = { Text("Notas ocultas y exámenes") },
-        text = {
-            SelectionContainer {
-                Text(
-                    text = texto,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.verticalScroll(rememberScrollState())
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { portapapeles.setText(AnnotatedString(texto)) }) { Text("Copiar") }
-        },
-        dismissButton = { TextButton(onClick = alCerrar) { Text("Cerrar") } }
-    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

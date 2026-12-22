@@ -53,6 +53,7 @@ import com.asir.moodleactividades.ui.actividades.FichaActividad
 import com.asir.moodleactividades.ui.actividades.VistaTareas
 import com.asir.moodleactividades.ui.actualizacion.ActualizacionViewModel
 import com.asir.moodleactividades.ui.ajustes.AjustesViewModel
+import com.asir.moodleactividades.ui.ajustes.InformeViewModel
 import com.asir.moodleactividades.ui.asignaturas.AsignaturasScreen
 import com.asir.moodleactividades.ui.asignaturas.AsignaturasUiState
 import com.asir.moodleactividades.ui.asignaturas.AsignaturasViewModel
@@ -61,6 +62,7 @@ import com.asir.moodleactividades.ui.asistencia.AsistenciaViewModel
 import com.asir.moodleactividades.ui.avisos.AvisosScreen
 import com.asir.moodleactividades.ui.avisos.AvisosViewModel
 import com.asir.moodleactividades.ui.bus.BusViewModel
+import com.asir.moodleactividades.ui.componentes.DialogoTexto
 import com.asir.moodleactividades.ui.faltas.FaltasScreen
 import com.asir.moodleactividades.ui.faltas.FaltasViewModel
 import com.asir.moodleactividades.ui.grupos.GruposScreen
@@ -127,6 +129,7 @@ fun PantallaPrincipal(
     val avisos: AvisosViewModel = viewModel(factory = fabrica(dependencias::avisos))
     val inicio: InicioViewModel = viewModel(factory = fabrica(dependencias::inicio))
     val bus: BusViewModel = viewModel(factory = fabrica(dependencias::bus))
+    val informe: InformeViewModel = viewModel(key = "informe-$generacion", factory = fabrica(dependencias::informe))
 
     val estadoActividades by actividades.estado.collectAsStateWithLifecycle()
     val estadoNotas by notas.estado.collectAsStateWithLifecycle()
@@ -136,6 +139,8 @@ fun PantallaPrincipal(
     val estadoAsistencia by asistencia.estado.collectAsStateWithLifecycle()
     val estadoAvisos by avisos.estado.collectAsStateWithLifecycle()
     val estadoBus by bus.estado.collectAsStateWithLifecycle()
+    val estadoInforme by informe.estado.collectAsStateWithLifecycle()
+    val estadoAspecto by dependencias.aspecto.estado.collectAsStateWithLifecycle()
     val examenes by inicio.examenes.collectAsStateWithLifecycle()
 
     // Las listas de las pestañas viven aquí para poder volver arriba al tocar la pestaña otra vez.
@@ -449,9 +454,13 @@ fun PantallaPrincipal(
                         ajustes = estadoAjustes,
                         puedeNotificar = puedeNotificar,
                         alCambiarAjustes = { ajustes.cambiar(it, contexto) },
+                        aspecto = estadoAspecto,
+                        alCambiarAspecto = dependencias.aspecto::cambiar,
                         asistencia = estadoAsistencia,
                         alComprobarAsistencia = asistencia::comprobar,
                         alVerFaltasSeneca = { ir(Seccion.FALTAS) },
+                        generandoInforme = estadoInforme.generando,
+                        alGenerarInforme = informe::generar,
                         modifier = modificador
                     )
                 }
@@ -460,6 +469,7 @@ fun PantallaPrincipal(
 
         FichaActividad(actividades)
         FichaNota(notas)
+        estadoInforme.texto?.let { DialogoTexto("Informe de tu Moodle", it, informe::cerrar) }
     }
 }
 

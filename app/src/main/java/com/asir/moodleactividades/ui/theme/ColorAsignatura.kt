@@ -41,9 +41,13 @@ fun repartoDeColores(asignaturas: List<String>): Map<String, Int> =
     asignaturas.filter { it.isNotBlank() }.distinct().sorted().withIndex().associate { (indice, nombre) -> nombre to indice }
 
 @Composable
-fun colorDeAsignatura(nombre: String): ColoresTono {
-    val paleta = if (LocalTemaOscuro.current) PaletaOscura else PaletaClara
+fun colorDeAsignatura(nombre: String): ColoresTono =
+    colorDeAsignatura(nombre, LocalColoresAsignatura.current, LocalTemaOscuro.current)
+
+/** Fuera de la interfaz (el widget) no hay tema al que preguntar: se le dice. */
+fun colorDeAsignatura(nombre: String, reparto: Map<String, Int>, oscuro: Boolean): ColoresTono {
+    val paleta = if (oscuro) PaletaOscura else PaletaClara
     // Una que no está en el reparto (de otro curso, de una copia antigua) toma el de su nombre.
-    val indice = LocalColoresAsignatura.current[nombre] ?: (nombre.hashCode() and 0x7fffffff)
+    val indice = reparto[nombre] ?: (nombre.hashCode() and 0x7fffffff)
     return paleta[indice % paleta.size]
 }

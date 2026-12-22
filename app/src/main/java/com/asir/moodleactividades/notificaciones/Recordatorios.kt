@@ -296,7 +296,7 @@ object Recordatorios {
      * [codigo] distingue un PendingIntent de otro: Android no mira los extras para eso, y con
      * el mismo código la última notificación cambiaría la ficha que abren las demás.
      */
-    private fun abrir(contexto: Context, seccion: String, codigo: Int, clave: String? = null): PendingIntent =
+    internal fun abrir(contexto: Context, seccion: String, codigo: Int, clave: String? = null): PendingIntent =
         PendingIntent.getActivity(
             contexto,
             codigo,

@@ -7,6 +7,7 @@ import com.asir.moodleactividades.data.grupos.RepositorioExamenes
 import com.asir.moodleactividades.domain.Actividad
 import com.asir.moodleactividades.domain.Agenda
 import com.asir.moodleactividades.domain.Calificacion
+import com.asir.moodleactividades.domain.Cita
 import com.asir.moodleactividades.domain.Clasificador
 import com.asir.moodleactividades.domain.DiaAgenda
 import com.asir.moodleactividades.domain.EstadisticasNotas
@@ -42,6 +43,8 @@ data class InicioUiState(
     val momento: Long? = null,
     /** Lo que queda por entregar y está en plazo, lo más próximo primero. */
     val proximas: List<Actividad> = emptyList(),
+    /** Lo mismo con los exámenes de los grupos en su sitio. */
+    val citas: List<Cita> = emptyList(),
     /** Fuera de plazo, pero el profesor aún las admite. */
     val conRetraso: List<Actividad> = emptyList(),
     /** Sin entregar y ya sin remedio. */
@@ -83,6 +86,7 @@ data class InicioUiState(
                 error = tareas.error,
                 momento = tareas.momentoDatos,
                 proximas = Agenda.proximas(actividades, ahora),
+                citas = Agenda.citas(actividades, examenes, ahora, zona),
                 conRetraso = conRetraso,
                 perdidas = actividades.count { it.estado == EstadoActividad.NO_ENTREGADA } - conRetraso.size,
                 porDia = Agenda.porDia(actividades, examenes, zona),

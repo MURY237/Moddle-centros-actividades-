@@ -15,8 +15,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,8 +34,10 @@ import androidx.core.net.toUri
 import com.asir.moodleactividades.BuildConfig
 import com.asir.moodleactividades.R
 import com.asir.moodleactividades.data.AjustesAvisos
+import com.asir.moodleactividades.data.Aspecto
 import com.asir.moodleactividades.data.net.Actualizaciones
 import com.asir.moodleactividades.ui.ajustes.AjustesAvisosSeccion
+import com.asir.moodleactividades.ui.ajustes.SeccionAspecto
 import com.asir.moodleactividades.ui.asistencia.AsistenciaUiState
 import com.asir.moodleactividades.ui.asistencia.SeccionAsistencia
 import com.asir.moodleactividades.ui.componentes.CabeceraPantalla
@@ -47,16 +51,20 @@ import com.asir.moodleactividades.ui.theme.Tono
 private const val AUTOR = "Mury237"
 private const val URL_REPOSITORIO = "https://github.com/${Actualizaciones.REPOSITORIO}"
 
-/** Ajustes de la app: notificaciones, faltas y, al final, qué es y quién la hace. */
+/** Ajustes de la app: aspecto, notificaciones, faltas y, al final, qué es y quién la hace. */
 @Composable
 fun AcercaDeScreen(
     ajustes: AjustesAvisos,
     puedeNotificar: Boolean,
     alCambiarAjustes: (AjustesAvisos) -> Unit,
+    aspecto: Aspecto,
+    alCambiarAspecto: (Aspecto) -> Unit,
     asistencia: AsistenciaUiState,
     alComprobarAsistencia: () -> Unit,
     alVerFaltasSeneca: () -> Unit,
     modifier: Modifier = Modifier,
+    generandoInforme: Boolean = false,
+    alGenerarInforme: () -> Unit = {},
     alVolver: (() -> Unit)? = null
 ) {
     val contexto = LocalContext.current
@@ -71,6 +79,8 @@ fun AcercaDeScreen(
                 .padding(horizontal = Espacio.lateral)
                 .padding(bottom = Espacio.xl)
         ) {
+            SeccionAspecto(aspecto, alCambiarAspecto)
+
             AjustesAvisosSeccion(ajustes = ajustes, puedeNotificar = puedeNotificar, alCambiar = alCambiarAjustes)
 
             SeccionAsistencia(
@@ -116,6 +126,20 @@ fun AcercaDeScreen(
                         "guardarlas, van cifradas con el almacén de claves del móvil.",
                     icono = Icons.Default.Lock,
                     tono = Tono.EXITO
+                )
+                DivisorFila()
+                FilaAjuste(
+                    titulo = "Informe de tu Moodle",
+                    detalle = "Qué tipos de actividad y funciones usa tu centro, en números: sin " +
+                        "nombres, textos ni notas. Sirve para adaptar la app a él.",
+                    icono = Icons.Default.Analytics,
+                    tono = Tono.INFO,
+                    alPulsar = alGenerarInforme.takeUnless { generandoInforme },
+                    final = if (generandoInforme) {
+                        { CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp) }
+                    } else {
+                        null
+                    }
                 )
                 DivisorFila()
                 FilaAjuste(

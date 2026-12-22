@@ -20,6 +20,8 @@ import com.asir.moodleactividades.data.CredencialesCifradas
 import com.asir.moodleactividades.data.DescargaAdjuntos
 import com.asir.moodleactividades.data.EntregasManuales
 import com.asir.moodleactividades.data.HistorialAvisos
+import com.asir.moodleactividades.data.InformadorMoodle
+import com.asir.moodleactividades.data.PreferenciasAspecto
 import com.asir.moodleactividades.data.PreferenciasAvisos
 import com.asir.moodleactividades.data.RegistroMovimientos
 import com.asir.moodleactividades.data.RepositorioContenidos
@@ -39,6 +41,7 @@ import com.asir.moodleactividades.notificaciones.Empuje
 import com.asir.moodleactividades.notificaciones.RecordatoriosWorker
 import com.asir.moodleactividades.ui.actividades.ActividadesViewModel
 import com.asir.moodleactividades.ui.ajustes.AjustesViewModel
+import com.asir.moodleactividades.ui.ajustes.InformeViewModel
 import com.asir.moodleactividades.ui.asignaturas.AsignaturasViewModel
 import com.asir.moodleactividades.ui.asistencia.AsistenciaViewModel
 import com.asir.moodleactividades.ui.avisos.AvisosViewModel
@@ -50,6 +53,13 @@ import com.asir.moodleactividades.ui.inicio.InicioViewModel
 import com.asir.moodleactividades.ui.login.LoginViewModel
 import com.asir.moodleactividades.ui.netacad.NetacadViewModel
 import com.asir.moodleactividades.ui.notas.NotasViewModel
+import com.asir.moodleactividades.widget.WidgetEntregas
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.launch
 
 /** La aplicación solo existe para guardar las dependencias durante toda su vida. */
 class AppActividades : Application() {
@@ -58,6 +68,12 @@ class AppActividades : Application() {
     override fun onCreate() {
         super.onCreate()
         Empuje.iniciar(this)
+        // Todo lo que cambia lo que hay por hacer pasa por aquí, también desde el trabajo de
+        // fondo, que corre en este mismo proceso.
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            merge(CacheActividades.guardadas.drop(1), EntregasManuales.cambios.drop(1), AlmacenExamenes.cambios.drop(1))
+                .collect { runCatching { WidgetEntregas.refrescar(this@AppActividades) } }
+        }
     }
 }
 
@@ -84,6 +100,7 @@ class Dependencias(contexto: Context) {
     /** Temas, materiales y anuncios de las asignaturas. */
     val contenidos by lazy { RepositorioContenidos(SesionStore(app), almacenContenidos, AvisadorMovimientos(app)) }
     val conectividad by lazy { Conectividad(app) }
+    val aspecto by lazy { PreferenciasAspecto(app) }
     val historial by lazy { HistorialAvisos(app) }
     val movimientos by lazy { RegistroMovimientos(app) }
     val sesionSeneca by lazy { SesionSeneca(app) }
@@ -120,6 +137,7 @@ class Dependencias(contexto: Context) {
     fun asistencia() = AsistenciaViewModel(repositorio)
     fun avisos() = AvisosViewModel(historial, movimientos)
     fun ajustes() = AjustesViewModel(PreferenciasAvisos(app))
+    fun informe() = InformeViewModel(InformadorMoodle(SesionStore(app)), conectividad)
     fun faltas() = FaltasViewModel(
         AlmacenFaltas(app),
         sesionSeneca,
@@ -164,6 +182,8 @@ class Dependencias(contexto: Context) {
         almacenContenidos.borrar()
         AvisosEnviados(app).borrarTodo()
         runCatching { NotificationManagerCompat.from(app).cancelAll() }
+        // El widget también enseñaba sus tareas.
+        runCatching { WidgetEntregas.refrescar(app) }
     }
 
     /**

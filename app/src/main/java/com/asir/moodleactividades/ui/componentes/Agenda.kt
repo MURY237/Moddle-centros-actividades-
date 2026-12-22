@@ -95,14 +95,16 @@ fun FilaEntrega(
     )
 }
 
+/** [cuando] sobra si el día ya se está diciendo en otro sitio: entonces basta la hora. */
 @Composable
-fun FilaExamen(examen: ExamenDeGrupo, modifier: Modifier = Modifier, alPulsar: () -> Unit) = FilaAgenda(
+fun FilaExamen(
+    examen: ExamenDeGrupo,
+    modifier: Modifier = Modifier,
+    cuando: String? = examen.examen.horaLocal?.let { "A las %02d:%02d".format(it.hour, it.minute) },
+    alPulsar: () -> Unit
+) = FilaAgenda(
     titulo = "Examen de " + examen.examen.asignatura,
-    detalle = listOfNotNull(
-        examen.examen.horaLocal?.let { "A las %02d:%02d".format(it.hour, it.minute) },
-        examen.grupo,
-        examen.examen.notas.takeIf { it.isNotBlank() }
-    ).joinToString(" · "),
+    detalle = listOfNotNull(cuando, examen.grupo, examen.examen.notas.takeIf { it.isNotBlank() }).joinToString(" · "),
     urgente = false,
     modifier = modifier,
     alPulsar = alPulsar,

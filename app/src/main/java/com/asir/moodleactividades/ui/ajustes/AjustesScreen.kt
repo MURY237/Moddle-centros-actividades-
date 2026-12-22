@@ -25,7 +25,6 @@ import androidx.compose.material.icons.filled.Grade
 import androidx.compose.material.icons.filled.NewReleases
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.NotificationsOff
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,6 +43,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.asir.moodleactividades.data.AjustesAvisos
 import com.asir.moodleactividades.notificaciones.Empuje
 import com.asir.moodleactividades.ui.componentes.Aviso
+import com.asir.moodleactividades.ui.componentes.ChipFiltro
 import com.asir.moodleactividades.ui.componentes.DivisorFila
 import com.asir.moodleactividades.ui.componentes.EntreFiltros
 import com.asir.moodleactividades.ui.componentes.FilaAjuste
@@ -282,11 +282,7 @@ private fun FilaOpciones(
             horizontalArrangement = EntreFiltros
         ) {
             opciones.forEach { opcion ->
-                FilterChip(
-                    selected = seleccionada == opcion,
-                    onClick = { alElegir(opcion) },
-                    label = { Text(etiqueta(opcion)) }
-                )
+                ChipFiltro(etiqueta(opcion), elegido = seleccionada == opcion, alPulsar = { alElegir(opcion) })
             }
         }
     }

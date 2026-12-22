@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Los que salen al dejar pulsado el icono de la app. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:icon="@drawable/ic_acceso_tareas"
+        android:shortcutId="tareas"
+        android:shortcutLongLabel="@string/acceso_tareas_largo"
+        android:shortcutShortLabel="@string/acceso_tareas">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.asir.moodleactividades.MainActivity"
+            android:targetPackage="com.asir.moodleactividades">
+            <extra
+                android:name="seccion"
+                android:value="ACTIVIDADES" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:icon="@drawable/ic_acceso_asignaturas"
+        android:shortcutId="asignaturas"
+        android:shortcutLongLabel="@string/acceso_asignaturas_largo"
+        android:shortcutShortLabel="@string/acceso_asignaturas">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.asir.moodleactividades.MainActivity"
+            android:targetPackage="com.asir.moodleactividades">
+            <extra
+                android:name="seccion"
+                android:value="ASIGNATURAS" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:icon="@drawable/ic_acceso_notas"
+        android:shortcutId="notas"
+        android:shortcutLongLabel="@string/acceso_notas_largo"
+        android:shortcutShortLabel="@string/acceso_notas">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.asir.moodleactividades.MainActivity"
+            android:targetPackage="com.asir.moodleactividades">
+            <extra
+                android:name="seccion"
+                android:value="NOTAS" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:icon="@drawable/ic_acceso_horario"
+        android:shortcutId="horario"
+        android:shortcutLongLabel="@string/acceso_horario_largo"
+        android:shortcutShortLabel="@string/acceso_horario">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.asir.moodleactividades.MainActivity"
+            android:targetPackage="com.asir.moodleactividades">
+            <extra
+                android:name="seccion"
+                android:value="HORARIO" />
+        </intent>
+    </shortcut>
+</shortcuts>

@@ -1,16 +1,23 @@
 package com.asir.moodleactividades.ui.theme
 
+import android.content.Context
+import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
 /*
@@ -128,18 +135,45 @@ private val TonosOscuros = mapOf(
  */
 val LocalTemaOscuro = staticCompositionLocalOf { false }
 
+/** Los colores salen del fondo de pantalla del móvil y no de la marca de la app. */
+private val LocalColoresDelMovil = staticCompositionLocalOf { false }
+
 @Composable
 fun Tono.colores(): ColoresTono =
-    (if (LocalTemaOscuro.current) TonosOscuros else TonosClaros).getValue(this)
+    if (this == Tono.INFO && LocalColoresDelMovil.current) {
+        // El tono de información es el acento: con otro acento, seguiría saliendo en azul.
+        ColoresTono(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer)
+    } else {
+        (if (LocalTemaOscuro.current) TonosOscuros else TonosClaros).getValue(this)
+    }
+
+/**
+ * Los colores de Android 12 en adelante. En ellos el fondo y las tarjetas son iguales, y aquí
+ * se distinguen precisamente por el color: se toma otro escalón de la misma gama.
+ */
+@RequiresApi(Build.VERSION_CODES.S)
+private fun esquemaDelMovil(contexto: Context, oscuro: Boolean): ColorScheme =
+    if (oscuro) {
+        dynamicDarkColorScheme(contexto).let { it.copy(background = it.surfaceContainerLowest, surface = it.surfaceContainerLow) }
+    } else {
+        dynamicLightColorScheme(contexto).let { it.copy(background = it.surfaceContainer, surface = it.surfaceContainerLowest) }
+    }
 
 @Composable
 fun MoodleActividadesTheme(
     oscuro: Boolean = isSystemInDarkTheme(),
+    coloresDelMovil: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    CompositionLocalProvider(LocalTemaOscuro provides oscuro) {
+    val contexto = LocalContext.current
+    val delMovil = coloresDelMovil && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    CompositionLocalProvider(LocalTemaOscuro provides oscuro, LocalColoresDelMovil provides delMovil) {
         MaterialTheme(
-            colorScheme = if (oscuro) EsquemaOscuro else EsquemaClaro,
+            colorScheme = when {
+                coloresDelMovil && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> esquemaDelMovil(contexto, oscuro)
+                oscuro -> EsquemaOscuro
+                else -> EsquemaClaro
+            },
             typography = TipografiaApp,
             shapes = Formas,
             content = content
