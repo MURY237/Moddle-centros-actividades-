@@ -63,6 +63,7 @@ import com.asir.moodleactividades.ui.componentes.EtiquetaEstado
 import com.asir.moodleactividades.ui.componentes.FranjaResumen
 import com.asir.moodleactividades.ui.componentes.IconoTonal
 import com.asir.moodleactividades.ui.componentes.Metrica
+import com.asir.moodleactividades.ui.componentes.SiglasAsignatura
 import com.asir.moodleactividades.ui.componentes.Tarjeta
 import com.asir.moodleactividades.ui.componentes.TituloSeccion
 import com.asir.moodleactividades.ui.faltas.AccionesFaltas
@@ -341,6 +342,19 @@ class CapturasTest {
     @Test fun busOscuro() = capturar("51-bus-oscuro", oscuro = true, alto = 1100) {
         HorarioContenido(HorarioUiState(), VistaHorario.BUS, {}, AccionesHorario()) {
             BusContenido(Muestras.bus, HorarioUiState(), AccionesBus())
+        }
+    }
+
+    @Test fun siglas() = capturar("00-siglas", alto = 420, letra = 1.5f) {
+        Column(modifier = Modifier.padding(Espacio.l), verticalArrangement = Arrangement.spacedBy(Espacio.m)) {
+            listOf(48, 44, 40, 32).forEach { tamano ->
+                Row(horizontalArrangement = Arrangement.spacedBy(Espacio.s)) {
+                    listOf(
+                        "Administración de Sistemas Gestores de Bases de Datos", "Lenguajes de Marcas y Sistemas de Gestión de Información",
+                        "Gestión de Bases de Datos", "Fundamentos de Hardware", "Inglés"
+                    ).forEach { SiglasAsignatura(it, tamano = tamano.dp) }
+                }
+            }
         }
     }
 

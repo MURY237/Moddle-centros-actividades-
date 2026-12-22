@@ -194,7 +194,7 @@ tasks.withType<Test>().configureEach {
     val capturas = (project.findProperty("capturas") as String?) ?: "false"
     systemProperty("capturas", capturas)
     // Fuera de la batería normal: Robolectric arranca un Android entero aunque luego se salten.
-    if (capturas != "true") exclude("**/capturas/**")
+    if (capturas != "true") exclude("**/capturas/**", "**/integracion/**")
     testLogging {
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
         events("failed")

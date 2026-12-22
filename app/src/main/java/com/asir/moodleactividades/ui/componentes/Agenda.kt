@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
@@ -50,11 +51,9 @@ fun SiglasAsignatura(nombre: String, modifier: Modifier = Modifier, tamano: Dp =
     ) {
         Text(
             text = siglas,
-            style = if (siglas.length > 3 || tamano < 44.dp) {
-                MaterialTheme.typography.labelSmall
-            } else {
-                MaterialTheme.typography.titleSmall
-            },
+            // Del tamaño de la ficha y no del de la letra del móvil: «ASGBD» tiene que caber en
+            // la pequeña, y con la letra grande se saldría hasta «PAR».
+            fontSize = with(LocalDensity.current) { tamanoDeSiglas(siglas, tamano).toSp() },
             fontWeight = FontWeight.Bold,
             color = colores.contenido,
             maxLines = 1,
@@ -62,6 +61,8 @@ fun SiglasAsignatura(nombre: String, modifier: Modifier = Modifier, tamano: Dp =
         )
     }
 }
+
+private fun tamanoDeSiglas(siglas: String, ficha: Dp): Dp = minOf(ficha * 0.3f, ficha * 1.3f / siglas.length.coerceAtLeast(1))
 
 /** Una entrega en dos líneas: qué es, de qué asignatura y cuándo vence. */
 @Composable
